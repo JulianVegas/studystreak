@@ -50,6 +50,7 @@ export default function SubjectsOverview({
             type="button"
             key={subject.id}
             className={`subject-row ${isSelected ? "subject-row--active" : ""}`}
+            aria-pressed={isSelected}
             onClick={() => onSelectSubject(subject.id)}
           >
             <div className="subject-row-name">{subject.name}</div>

@@ -122,6 +122,7 @@ try:
         page.add_init_script("if (!localStorage.getItem('studystreak_state_v1')) localStorage.setItem('studystreak_state_v1', "+json.dumps(json.dumps(legacy))+");")
         page.goto(f"http://127.0.0.1:{server.server_port}/")
         page.get_by_role("button",name="Subjects",exact=True).click()
+        page.get_by_text("Edit course name and study period",exact=True).click()
         page.get_by_placeholder("e.g. Semester 1, 2027").fill("SP1 2027")
         page.get_by_role("button",name="Save study period").click()
         page.get_by_placeholder("e.g. Biosignatures").fill("Biosignatures")

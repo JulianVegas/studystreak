@@ -58,29 +58,34 @@ export default function PlannerPanel({state,now,onChange,onCourses,onSettings}:{
   </li>)}</ul>:<p className="muted">None.</p>;
   return <div className="planner-workspace">
     <section className="card planner-overview">
-      <p className="eyebrow">ACADEMIC PLANNER</p><h2>Make room for what matters</h2>
-      <div className="review-stat-grid"><div><strong>{plan.upcoming.length}</strong><span>Due in 7 days</span></div><div><strong>{plan.overdue.length}</strong><span>Past deadline</span></div><div><strong>{minutes(plan.plannedMinutes)}</strong><span>Suggested work</span></div></div>
-      {active.length?<button type="button" onClick={()=>setEditing("new")}>New assessment</button>:<button type="button" onClick={onCourses}>Create a subject first</button>}
+      <div className="planner-top"><div><p className="eyebrow">THE WEEK AHEAD</p><h2>Make a plan you can sustain.</h2><p className="muted">Deadlines and a flexible study plan, in one place.</p></div>
+      {active.length?<button type="button" className="primary-button static" aria-label="New assessment" onClick={()=>setEditing("new")}>＋ <span>New assessment</span></button>:<button type="button" onClick={onCourses}>Create a subject first</button>}</div>
+      <div className="planner-stat-line"><div><strong>{plan.upcoming.length}</strong><span> due this week</span></div><div><strong>{plan.overdue.length}</strong><span> past deadline</span></div><div><strong>{minutes(plan.plannedMinutes)}</strong><span> suggested work</span></div></div>
       {editing==="new"&&<AssessmentForm state={state} now={now} onChange={onChange} onClose={()=>setEditing(null)}/>}
     </section>
-    <section className="card">
-      <h2>Next seven days</h2>
-      <p className="muted">A suggested workload, not a calendar booking. The weekly study target is divided across your planned study days; today's logged time reduces today's allowance. Work due within seven days is allocated earliest deadline first, keeping rest days free. No time is placed after a deadline.</p>
-      <button type="button" onClick={onSettings}>Adjust study target and rest days</button>
+    <div className="planner-split">
+    <section className="card planner-agenda">
+      <div className="planner-section-head"><h2>Next seven days</h2><button type="button" onClick={onSettings}>Adjust study target and rest days</button></div>
+      <details className="planner-how"><summary>How the plan works</summary><p className="muted">A suggested workload, not a calendar booking. The weekly target is divided across planned study days, reduced by today's logged time. Work due within seven days is allocated earliest deadline first, keeping rest days free. No time is placed after a deadline.</p></details>
       {plan.unallocatedMinutes>0&&<p className="planner-warning" role="status">{minutes(plan.unallocatedMinutes)} cannot fit before the listed deadlines. Consider changing estimates, priorities or the study target.</p>}
       {plan.overdue.length>0&&<p className="planner-warning">Past-deadline tasks are not automatically scheduled. Review their dates or next steps.</p>}
       {plan.unknown.length>0&&<p className="muted">{plan.unknown.length} upcoming assessment(s) have no remaining-time estimate, so this workload is incomplete.</p>}
-      <div className="planner-days">
-        {plan.days.map(d=><article key={d.date} className="planner-day">
-          <div className="planner-day-header"><strong>{displayDate(d.date)}{d.date===plan.today?" · Today":""}</strong><small>{d.rest?"Planned rest":`${minutes(d.capacity-d.available)} of ${minutes(d.capacity)}`}</small></div>
-          {d.capacity>0&&<progress className="weekly-progress" max={d.capacity} value={d.capacity-d.available} aria-label={`Allocated workload for ${displayDate(d.date)}`}/>}
-          {d.allocations.length>0?<ul>{d.allocations.map(a=><li key={a.id}>{name(a.id)} <strong>{minutes(a.minutes)}</strong></li>)}</ul>:<p className="muted">{d.rest?"No work assigned.":"No estimated assessment work assigned."}</p>}
-          {!d.rest&&d.available>0&&<small>{minutes(d.available)} of target unallocated; leave room for other study and breaks.</small>}
+      <div className="planner-days agenda-days">
+        {plan.days.map(d=><article key={d.date} className={`planner-day agenda-day${d.date===plan.today?" agenda-today":""}`}>
+          <div className="agenda-date"><strong>{displayDate(d.date)}</strong>{d.date===plan.today&&<small>Today</small>}</div>
+          <div className="agenda-work">
+          {d.allocations.length>0?<ul>{d.allocations.map(a=><li key={a.id}>{name(a.id)} <strong>{minutes(a.minutes)}</strong></li>)}</ul>:<span className="muted">{d.rest?"Planned rest":"No assessment work scheduled"}</span>}
+          </div>
+          <div className="agenda-capacity">{d.rest?<small>Rest day</small>:<><small>{minutes(d.capacity-d.available)} / {minutes(d.capacity)}</small>{d.capacity>0&&<progress className="weekly-progress" max={d.capacity} value={d.capacity-d.available} aria-label={`Allocated workload for ${displayDate(d.date)}`}/>}</>}</div>
         </article>)}
       </div>
     </section>
-    <section className="card"><h2>Past deadline</h2>{list(plan.overdue)}<h2>Due within seven days</h2>{list(plan.upcoming)}<h2>Later deadlines</h2>{list(plan.later)}
+    <section className="card planner-deadlines"><div className="planner-section-head"><h2>Deadlines</h2></div>
+      {!plan.overdue.length&&!plan.upcoming.length&&!plan.later.length?<div className="empty-deadlines"><span aria-hidden="true">✓</span><h3>Nothing due yet</h3><p className="muted">Add your assessments when you know their due dates. Your week stays flexible.</p></div>:<>
+      {plan.overdue.length>0&&<><h3>Past deadline</h3>{list(plan.overdue)}</>}
+      {plan.upcoming.length>0&&<><h3>Due within seven days</h3>{list(plan.upcoming)}</>}
+      {plan.later.length>0&&<><h3>Later deadlines</h3>{list(plan.later)}</>}</>}
       <button type="button" aria-expanded={showHistory} onClick={()=>setShowHistory(!showHistory)}>{showHistory?"Hide":"Show"} completed and archived ({completed.length})</button>{showHistory&&list(completed)}
-    </section>
+    </section></div>
   </div>;
 }

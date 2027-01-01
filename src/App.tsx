@@ -16,6 +16,8 @@ import {
   addTopic,
   renameTopic,
   unarchiveSubject,
+  removeTopic,
+  purgeSubject,
 } from "./state";
 import { Header } from "./components/Header";
 import { TodaySummary } from "./components/TodaySummary";
@@ -38,6 +40,7 @@ import PlannerPanel from "./components/PlannerPanel";
 import KnowledgePanel from "./components/KnowledgePanel";
 import WorkspaceNav, { type MainView } from "./components/WorkspaceNav";
 import DailyBrief from "./components/DailyBrief";
+import RemovalDialog, {type RemovalRequest} from "./components/RemovalDialog";
 
 
 function App() {
@@ -109,6 +112,7 @@ function App() {
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+  const [removal,setRemoval]=useState<RemovalRequest|null>(null);
 
   useEffect(() => {
     const sync = () => setNow(new Date());
@@ -196,10 +200,7 @@ function App() {
     commit({ ...state, settings: newSettings });
   };
 
-  const handleArchiveSubject = (subjectId: string) => {
-    if (state.focus?.subjectId === subjectId) return;
-    commit(archiveSubject(state, subjectId));
-  };
+  const handleArchiveSubject = (subjectId: string) => setRemoval({kind:"subject",id:subjectId,archiveOnly:true});
 
 
   const activeSubjects = state.subjects.filter((subject) => !subject.archived);
@@ -245,10 +246,10 @@ function App() {
       <div className="workspace-layout" inert={restoringUi}>
       <WorkspaceNav view={view} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
       <main className="content-column workspace-content" id="main-content" tabIndex={-1} ref={mainRef} aria-label={view+" workspace"}>
-        <div className="page-heading"><div><p className="eyebrow">STUDY WORKSPACE / {view === "today" ? "OVERVIEW" : view.toUpperCase()}</p><h2>{{today:"Today",week:"Weekly activity",subjects:"Your subjects",review:"Review",planner:"Planner",knowledge:"Knowledge",history:"Study history",settings:"Preferences"}[view]}</h2></div><p className="page-date">{now.toLocaleDateString(undefined,{weekday:"short",month:"long",day:"numeric"})}</p></div>
+        <div className="page-heading"><div><p className="eyebrow">STUDY WORKSPACE / {view === "today" ? "OVERVIEW" : view.toUpperCase()}</p><h2>{{today:state.focus?"Focus room":"Today",week:"Weekly activity",subjects:"Your subjects",review:"Review",planner:"Planner",knowledge:"Knowledge",history:"Study history",settings:"Preferences"}[view]}</h2></div><p className="page-date">{now.toLocaleDateString(undefined,{weekday:"short",month:"long",day:"numeric"})}</p></div>
         {view === "today" && (
-          <div className="today-layout">
-            <DailyBrief state={state} now={now} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
+          <div className={`today-layout${state.focus?" is-focusing":""}`}>
+            <DailyBrief state={state} now={now} currentStreak={currentStreak} longestStreak={longestStreak} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
             <div className="today-focus">
             <FocusPanel
               state={state}
@@ -260,8 +261,8 @@ function App() {
               onDiscard={() => commit({...state, focus: undefined})}
               onEndBreak={() => commit({...state, breakUntil: undefined})}
             />
+            <TodaySummary part="activity" sessions={state.sessions} subjects={allSubjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak} />
             </div>
-            <div className="today-side"><TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak} /></div>
           </div>
         )}
         {view !== "today" && state.focus && <section className="card active-focus-banner">
@@ -309,6 +310,8 @@ function App() {
             <CourseEditor key={effectiveSubjectId ?? "no-course"}
               subject={activeSubjects.find(s => s.id === effectiveSubjectId) ?? null}
               topics={state.topics ?? []}
+              onRemoveSubject={id=>setRemoval({kind:"subject",id})}
+              onRemoveTopic={id=>setRemoval({kind:"topic",id})}
               onAddSubject={name => {
                 const next = addSubject(state, name);
                 commit(next);
@@ -357,6 +360,7 @@ function App() {
         )}
       </main>
       </div>
+      {removal&&<RemovalDialog key={removal.kind+removal.id} state={state} request={removal} onClose={()=>setRemoval(null)} onArchive={()=>{if(removal.kind==="subject"&&state.focus?.subjectId!==removal.id)commit(archiveSubject(state,removal.id));setRemoval(null);}} onRemove={()=>{const next=removal.kind==="subject"?purgeSubject(state,removal.id):removeTopic(state,removal.id);if(next!==state)commit(next);setRemoval(null);}}/>}
       {isModalOpen && <StartSessionModal
         onClose={() => setModalOpen(false)}
         subjects={activeSubjects}

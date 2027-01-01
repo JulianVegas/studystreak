@@ -2,6 +2,7 @@ import type { AppState } from "../types";
 import { dashboardSummary } from "../dashboard";
 import { duePrompts, localDay } from "../review";
 import { planWeek } from "../planner";
+import { TodaySummary } from "./TodaySummary";
 import type { MainView } from "./WorkspaceNav";
 
 const duration=(n:number)=>{
@@ -11,7 +12,7 @@ const duration=(n:number)=>{
   return hours?`${hours}h${rest?` ${rest}m`:""}`:`${rounded} min`;
 };
 
-export default function DailyBrief({state,now,onNavigate}:{state:AppState;now:Date;onNavigate:(v:MainView)=>void}) {
+export default function DailyBrief({state,now,currentStreak,longestStreak,onNavigate}:{state:AppState;now:Date;currentStreak:number;longestStreak:number;onNavigate:(v:MainView)=>void}) {
   const summary=dashboardSummary(state,now),due=duePrompts(state,localDay(now)),plan=planWeek(state,now);
   const deadline=plan.overdue[0]??plan.upcoming[0];
   return <section className="daily-brief">
@@ -27,7 +28,7 @@ export default function DailyBrief({state,now,onNavigate}:{state:AppState;now:Da
       <button className="brief-metric-action" type="button" onClick={()=>onNavigate("review")}><small>Recall queue</small><strong>{due.length}</strong><span>{due.length?"Prompts ready to practice":"No prompts due"} <span aria-hidden="true">↗</span></span></button>
       <button className="brief-metric-action" type="button" onClick={()=>onNavigate("planner")}><small>Deadlines · next 7 days</small><strong>{plan.upcoming.length}</strong><span>{plan.overdue.length?`${plan.overdue.length} past deadline`:"View your planner"} <span aria-hidden="true">↗</span></span></button>
     </div>
-    <div className="brief-week"><div><strong>Weekly study goal</strong><span>{duration(summary.weekMinutes)} of {duration(summary.target)}</span></div><progress className="weekly-progress" max={summary.target} value={Math.min(summary.weekMinutes,summary.target)} aria-label="Weekly study goal progress"/><small>{summary.weekMinutes>=summary.target?"Your chosen weekly goal is reached.":`${duration(summary.target-summary.weekMinutes)} remaining in your flexible goal.`}</small></div></div>
+    <div className="brief-week"><div><strong>Weekly study goal</strong><span>{duration(summary.weekMinutes)} of {duration(summary.target)}</span></div><progress className="weekly-progress" max={summary.target} value={Math.min(summary.weekMinutes,summary.target)} aria-label="Weekly study goal progress"/><small>{summary.weekMinutes>=summary.target?"Your chosen weekly goal is reached.":`${duration(summary.target-summary.weekMinutes)} remaining in your flexible goal.`}</small></div><TodaySummary part="streak" sessions={state.sessions} subjects={state.subjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak}/></div>
     {deadline&&<div className="brief-deadline"><span className="label">{plan.overdue.length?"PAST DEADLINE":"NEXT DEADLINE"}</span><strong>{deadline.title}</strong><span>{deadline.dueOn}</span><button type="button" onClick={()=>onNavigate("planner")}>View plan</button></div>}
   </section>;
 }
