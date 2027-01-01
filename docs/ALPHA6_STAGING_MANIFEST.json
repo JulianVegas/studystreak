@@ -1,0 +1,28 @@
+{
+  "currentFiles": {
+    "assets/main-BpMumrnm.css": "f9b381db64a999d5ccc1c52a3d8ff480f7fd26446aa2fa8fd887d303de5318ae",
+    "assets/main-C94OjFCZ.js": "ed5b8a5023c5caad37f71d9686c23d778a1aee91081ca510e65507cedbae3fde",
+    "icons/icon-192.png": "e934927b18f567474f7789c0838384c8ef3b7e457af5d87a81b008bda718bda8",
+    "icons/icon-512.png": "233dcb65d63989d87e0f20c802aca9fc2346670782c9333512b1a563127df1d2",
+    "index.html": "646c3c493e947c680e24914e4bf892c8c9ac0c569185af899a01345f18ef295a",
+    "manifest.webmanifest": "d5462fec0c7f83a07b2f8bf9200bdb535c8fe653e99de0a8e080c74a817eb5e7",
+    "service-worker.js": "4a3a6b4b455da66d6b23d1eb22e04ad3c225aa1b9efd0a443b1cf5aa7be5809b",
+    "vite.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+  },
+  "retainedPreviousAssets": [
+    "assets/main-Byx0s8RI.css",
+    "assets/main-CZi4z0KY.js"
+  ],
+  "stagedFiles": {
+    "assets/main-BpMumrnm.css": "f9b381db64a999d5ccc1c52a3d8ff480f7fd26446aa2fa8fd887d303de5318ae",
+    "assets/main-Byx0s8RI.css": "32ff2de444948f2e8f88f88f54c963b3c8b4f3a3d545b678e96bdff0d90f3006",
+    "assets/main-C94OjFCZ.js": "ed5b8a5023c5caad37f71d9686c23d778a1aee91081ca510e65507cedbae3fde",
+    "assets/main-CZi4z0KY.js": "59dd62073ce4c523fed2c498e538c48caf6772c5ddbd7332c3f09a085adbf2b8",
+    "icons/icon-192.png": "e934927b18f567474f7789c0838384c8ef3b7e457af5d87a81b008bda718bda8",
+    "icons/icon-512.png": "233dcb65d63989d87e0f20c802aca9fc2346670782c9333512b1a563127df1d2",
+    "index.html": "646c3c493e947c680e24914e4bf892c8c9ac0c569185af899a01345f18ef295a",
+    "manifest.webmanifest": "d5462fec0c7f83a07b2f8bf9200bdb535c8fe653e99de0a8e080c74a817eb5e7",
+    "service-worker.js": "4a3a6b4b455da66d6b23d1eb22e04ad3c225aa1b9efd0a443b1cf5aa7be5809b",
+    "vite.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+  }
+}

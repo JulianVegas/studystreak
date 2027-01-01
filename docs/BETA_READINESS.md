@@ -48,17 +48,37 @@ BROWSER_ENGINE=webkit python tests/browser_compat.py
 
 The [private pilot checklist](PILOT_PREVIEW.md) and local-only preview launcher have been prepared. The extracted ZIP was tested serving its production shell and worker over loopback; app behavior at the same path was separately verified in both engines. No merge, deployment, invitation or data collection has occurred.
 
+## Original deployment migration rehearsal (2 January 2027)
+
+Built the unmodified original `main` revision `dedb697369ff0b77f28f841886ae22738d7d7176` and alpha 6 `e2880cf06576bf214ea847c719d27e5c3962f74e` separately. This tests the repository artifacts, not a confirmed live deployment. Created two synthetic subjects, a 45-minute session with notes, and settings in the original UI. Both Chromium and WPE WebKit completed these checks:
+
+- The standalone read-only migration utility exported a version-1 JSON backup, retaining the exact original state. A fresh browser profile imported it with deep equality. Empty state produced no download; malformed state was exported byte-for-byte as raw recovery data.
+- Staging retained the original hashed JS and CSS. The old cached app continued working while its worker controlled the page. After closure and activation, the 2.0 UI read the original profile with byte-identical saved localStorage and the session note visible.
+- The reverse rehearsal confirmed a data-loss hazard: after selecting a 600-minute weekly goal and rest-day exclusions in 2.0, saving settings in the unmodified original app dropped both fields. This is why the original app is **not** a safe rollback target for a migrated profile.
+- Forward recovery to 2.0 and a confirmed restore of the archived v4 backup recovered the full alpha profile (deep equality). The test permits closing and reopening during the browser's asynchronous worker activation, not force-activation.
+
+Five standard-library tests of the release staging helper passed. For these actual builds, the staged directory contained eight current files plus two previous assets, with [SHA-256 inventory](ALPHA6_STAGING_MANIFEST.json) and identical current file hashes. The script rejects conflicting assets and existing output. All 54 Node tests and lint passed again. In the migration rehearsal, Playwright-observed HTTP requests (63 Chromium, 39 WebKit) stayed on the loopback origin; this limited observation does not audit every browser or host-level request.
+
+```bash
+python3 tests/release_packager_test.py
+python3 tools/prepare_release.py --current dist --previous /path/to/original/dist --output /path/to/fresh/staging > release-manifest.json
+ORIGINAL_DIST=/path/to/original/dist CANDIDATE_DIST=/path/to/fresh/staging BROWSER_ENGINE=chromium python tests/browser_migration.py
+# Repeat with BROWSER_ENGINE=webkit.
+```
+
+See [release and recovery playbook](RELEASE_PLAYBOOK.md) and [data notice](PRIVACY_AND_DATA.md). These are repository preparations only; live host, owner pilot, Firefox/Safari physical-device and deployment checks remain.
+
 ## Constraints to communicate to testers
 
 - Data is local to the browser origin, not synchronized, encrypted by StudyStreak or guaranteed durable. Browser eviction, clearing data, private browsing or changing domains can lose access. Export regular backups. Do not enter confidential assessment or personal data into a shared browser.
 - Web Locks coordinate only cooperating versions in supported browsers. Older versions and browsers without locks can race; close older/all extra tabs and use one tab. Conflict recovery is explicit, not automatic merging. Browser crash or forced shutdown may prevent an in-memory draft from being exported.
-- Offline install requires an initial successful online load. Close old controlled tabs to activate a new worker. Older pre-alpha-6 workers had network-first navigation; transition to alpha 6 while online and confirm the latest release before relying on offline behavior.
+- Offline install requires an initial successful online load. Close old controlled tabs to activate a new worker. The original 2025 worker cached HTML but not JavaScript/CSS; retain its exact hashed assets through migration. Intermediate pre-alpha-6 workers used network-first navigation. Transition while online and confirm the latest release before relying on offline behavior.
 - Self-rating and planned workload are aids, not external grades, course-wide mastery predictions or validated learning outcomes. No paid features, ads, compulsory notifications or external data collection.
 - Browser coverage here is Chromium and headless WPE WebKit, not actual Safari/Firefox or native installed PWAs on physical devices. Accessibility automation cannot establish usability with assistive technology. No penetration test or independent code review has been completed.
 
 ## Remaining release gates
 
 1. Run Firefox and actual Safari, installed PWA and screen-reader tests on actual hardware. Linux Chromium and WPE WebKit smoke, keyboard, recovery and sequential lock fallback are now covered.
-2. Check the actual release environment, origin/subpath, cache headers, HTTPS, storage limits and safe migration with a backup of an original v1 profile. Serve compiled static assets, never expose a Vite development server to the network.
+2. Check the actual release environment, origin/subpath, cache headers, HTTPS, storage limits and safe migration with the exact deployed previous assets. Synthetic original-v1 migration and backup recovery are rehearsed. Serve compiled static assets, never expose a Vite development server to the network.
 3. Perform a focused manual usability session with a voluntary tester using synthetic work, then fix observed friction. Keep test recordings private and obtain permission for any data collection. Use learning outcomes only under an appropriate evaluation protocol.
-4. Prepare a reviewed release/rollback checklist, privacy notice, backup instructions and known limitations. Obtain owner direction before merging main, deployment or inviting external testers.
+4. Review the prepared release/rollback playbook, data notice, backup instructions and known limitations. Obtain owner direction before merging main, deployment or inviting external testers.

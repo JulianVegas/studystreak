@@ -113,3 +113,10 @@ Saving now uses a serialized per-tab queue and an expected-byte check. In browse
 The controlling service worker now serves the HTML shell from its own precached release, keeping shell and assets coherent across a deployment. A new release activates after the old controlled tabs close; the profile remains in its original storage key. Existing v1–v4 backups remain supported. No server, analytics tracker or account is required.
 
 Development dependencies were updated within compatible declared ranges; UUID v4 IDs now use the platform cryptographic random generator, removing the UUID package. See [beta readiness](docs/BETA_READINESS.md) for verification, limitations and planned release gates.
+
+
+## Private pilot and release preparation
+
+Use the [private preview instructions](docs/PILOT_PREVIEW.md) to try the compiled app locally. For developers, the [beta readiness record](docs/BETA_READINESS.md) documents verified Chromium/WebKit workflows and accessibility screening; [release playbook](docs/RELEASE_PLAYBOOK.md) covers migration, staging, and recovery. The [data notice](docs/PRIVACY_AND_DATA.md) describes what is stored locally and how to back it up.
+
+The original 2025 app is not a safe rollback target after using 2.0 features: its settings save discards newer weekly planning fields. Use a verified data-compatible 2.0 build for recovery. The read-only legacy export utility must be served at the original origin only with release approval, allowing original users to save a v1 backup before updating. No public deployment is implied by this repository branch.

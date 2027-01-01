@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>StudyStreak original-profile backup</title>
+  <style>
+    body{font:1rem/1.6 system-ui,sans-serif;background:#f4f6fa;color:#18243a;margin:0}
+    main{max-width:42rem;margin:3rem auto;padding:1.5rem;background:white;border:1px solid #d3dce9;border-radius:1rem}
+    button{font:inherit;padding:.75rem 1rem;background:#174ba3;color:white;border:0;border-radius:.5rem;cursor:pointer}
+    button:focus-visible{outline:3px solid #ce5100;outline-offset:3px}
+    @media(max-width:45rem){main{margin:1rem}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Back up your original StudyStreak profile</h1>
+  <p>Open this page on the same website, browser and browser profile where you used StudyStreak. Close other StudyStreak tabs first. This utility reads your existing local records only when you press the button. It never changes your records or sends them to a server.</p>
+  <p>Your download is not encrypted. Keep it somewhere private. You can import a valid original profile from Settings → Data backup in StudyStreak 2.0.</p>
+  <button id="export" type="button">Download original-profile backup</button>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+  const status = document.getElementById("status");
+  document.getElementById("export").addEventListener("click", () => {
+    try {
+      const raw = localStorage.getItem("studystreak_state_v1");
+      if (raw === null) {
+        status.textContent = "No StudyStreak records found on this browser origin. Check the original site's address and browser profile.";
+        return;
+      }
+      let contents = raw;
+      let filename = "studystreak-original-raw.json";
+      try {
+        const state = JSON.parse(raw);
+        if (!state || !Array.isArray(state.subjects) || !Array.isArray(state.sessions) || !state.settings) {
+          throw new Error("Unrecognized profile");
+        }
+        contents = JSON.stringify({format:"StudyStreak",version:1,state},null,2);
+        filename = "studystreak-original-backup.json";
+      } catch {
+        // Preserve unreadable bytes instead of pretending this is a valid import.
+      }
+      const url = URL.createObjectURL(new Blob([contents], {type:"application/json"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = filename.includes("raw")
+        ? "Original data downloaded without modification. It was not recognized as a valid profile; preserve the file for recovery."
+        : "Backup downloaded. Verify it is present before updating.";
+    } catch {
+      status.textContent = "The browser did not allow access or the download failed. Your original records were not changed.";
+    }
+  });
+</script>
+</body>
+</html>
