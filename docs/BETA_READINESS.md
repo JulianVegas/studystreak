@@ -1,6 +1,6 @@
 # StudyStreak 2.0 — beta readiness record
 
-**Status:** alpha 6, local verified build, not a deployed beta. The original main branch is untouched. Run the checks again on a release candidate and verify the actual hosting origin.
+**Status:** alpha 6, private pilot preview prepared, not a deployed beta. The original main branch is untouched. Run the checks again on a release candidate and verify the actual hosting origin.
 
 ## Evidence from this stage
 
@@ -26,17 +26,39 @@ CHROMIUM_EXECUTABLE=/path/to/chromium python tests/browser_smoke.py
 CHROMIUM_EXECUTABLE=/path/to/chromium AXE_SCRIPT=/path/to/axe.min.js python tests/browser_release.py
 ```
 
+## Cross-browser follow-up (2 January 2027)
+
+The same production build was tested on Chromium 158.0.8127.0 and headless WPE WebKit 26.5 using Python Playwright 1.62.0. The latter is a real WebKit engine, not a physical Apple device or Safari.
+
+- Both engines completed the smoke workflow, real lock contention with one committed profile and one recoverable draft, and simulated quota failure. WebKit can select a different winner from Chromium even when pending lock requests are observed in sequence; the test now asserts the actual invariant (only one saved profile, losing draft retained, reload restores winner) rather than requiring the first tab to win.
+- Both passed 60 populated WCAG-tagged axe-core scans (120 across the two engines, zero reported violations) and responsive width checks. Both passed the synthetic service-worker release rollover.
+- Both passed a separate test at a repository-style `/studystreak/` subpath, with Web Locks deliberately unavailable: sequential stale snapshot rejection, draft export, reload, and an offline reload retaining the saved data. This does not establish atomicity without locks.
+- WebKit's Playwright offline-emulation call produced a navigation error despite a populated cache. The browser harness now temporarily closes network connections at the local origin, verifies an uncached fetch fails, and checks reload. Chromium and WebKit both passed using that actual origin outage. The original Chromium offline-emulation tests were also successful in the previous stage. This is not a physical network-disconnect or installed-device test.
+- Firefox 153.0 downloaded successfully but could not launch a Playwright session on this host (headless graphics framebuffer error and startup timeouts, including after setting a writable cache). No Firefox app result is asserted.
+- The 54 Node tests and lint passed again. No production code changed in this verification step.
+
+Reproduce with Playwright's matching browser binaries and host requirements:
+```bash
+BROWSER_ENGINE=chromium python tests/browser_smoke.py
+BROWSER_ENGINE=webkit python tests/browser_smoke.py
+BROWSER_ENGINE=webkit AXE_SCRIPT=/path/to/axe.min.js python tests/browser_release.py
+BROWSER_ENGINE=webkit python tests/browser_compat.py
+# Repeat on Firefox in a compatible execution environment.
+```
+
+The [private pilot checklist](PILOT_PREVIEW.md) and local-only preview launcher have been prepared. The extracted ZIP was tested serving its production shell and worker over loopback; app behavior at the same path was separately verified in both engines. No merge, deployment, invitation or data collection has occurred.
+
 ## Constraints to communicate to testers
 
 - Data is local to the browser origin, not synchronized, encrypted by StudyStreak or guaranteed durable. Browser eviction, clearing data, private browsing or changing domains can lose access. Export regular backups. Do not enter confidential assessment or personal data into a shared browser.
 - Web Locks coordinate only cooperating versions in supported browsers. Older versions and browsers without locks can race; close older/all extra tabs and use one tab. Conflict recovery is explicit, not automatic merging. Browser crash or forced shutdown may prevent an in-memory draft from being exported.
 - Offline install requires an initial successful online load. Close old controlled tabs to activate a new worker. Older pre-alpha-6 workers had network-first navigation; transition to alpha 6 while online and confirm the latest release before relying on offline behavior.
 - Self-rating and planned workload are aids, not external grades, course-wide mastery predictions or validated learning outcomes. No paid features, ads, compulsory notifications or external data collection.
-- Browser coverage here is Chromium, not Safari/Firefox or native installed PWAs on physical devices. Accessibility automation cannot establish usability with assistive technology. No penetration test or independent code review has been completed.
+- Browser coverage here is Chromium and headless WPE WebKit, not actual Safari/Firefox or native installed PWAs on physical devices. Accessibility automation cannot establish usability with assistive technology. No penetration test or independent code review has been completed.
 
 ## Remaining release gates
 
-1. Run Firefox and WebKit/actual Safari, installed PWA, keyboard and screen-reader tests on actual hardware. Verify lock fallback and data recovery.
+1. Run Firefox and actual Safari, installed PWA and screen-reader tests on actual hardware. Linux Chromium and WPE WebKit smoke, keyboard, recovery and sequential lock fallback are now covered.
 2. Check the actual release environment, origin/subpath, cache headers, HTTPS, storage limits and safe migration with a backup of an original v1 profile. Serve compiled static assets, never expose a Vite development server to the network.
 3. Perform a focused manual usability session with a voluntary tester using synthetic work, then fix observed friction. Keep test recordings private and obtain permission for any data collection. Use learning outcomes only under an appropriate evaluation protocol.
 4. Prepare a reviewed release/rollback checklist, privacy notice, backup instructions and known limitations. Obtain owner direction before merging main, deployment or inviting external testers.

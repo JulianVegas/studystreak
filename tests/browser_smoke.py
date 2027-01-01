@@ -1,4 +1,4 @@
-"""Optional real-browser smoke test: Python Playwright with a Chromium executable."""
+"""Optional real-browser smoke test: Python Playwright with Chromium, Firefox or WebKit."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,11 +8,24 @@ import re
 import os
 from playwright.sync_api import sync_playwright
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parents[1] / "dist")))
+class OfflineHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if getattr(self.server, "offline", False):
+            self.close_connection = True
+            return
+        super().do_GET()
+
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(OfflineHandler, directory=str(Path(__file__).resolve().parents[1] / "dist")))
 Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"), args=["--no-sandbox","--disable-dev-shm-usage"], headless=True)
+        engine = os.environ.get("BROWSER_ENGINE", "chromium")
+        options = {"headless": True}
+        if engine == "chromium":
+            options.update(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"), args=["--no-sandbox", "--disable-dev-shm-usage"])
+        browser = getattr(p, engine).launch(**options)
+        print(f"Browser: {engine} {browser.version}")
         ctx=browser.new_context(accept_downloads=True,timezone_id="Australia/Melbourne")
         page=ctx.new_page()
         page.set_default_timeout(8000)
@@ -72,7 +85,8 @@ try:
         assert len(state()["sessions"])==1
         page.wait_for_function("navigator.serviceWorker.controller !== null")
         print("cached:",page.evaluate("caches.keys().then(async keys => Promise.all(keys.map(async k=>[k,(await (await caches.open(k)).keys()).map(q=>q.url)])))"))
-        ctx.set_offline(True)
+        server.offline = True
+        assert page.evaluate("url=>fetch(url,{cache:'no-store'}).then(()=>false,()=>true)", f"http://127.0.0.1:{server.server_port}/unavailable-probe")
         page.reload(wait_until="load")
         page.get_by_role("button",name="History").click()
         assert page.get_by_text("Astronomy",exact=True).count()==1
@@ -80,6 +94,7 @@ try:
         assert not errors, errors
         print("PASS: onboarding, existing/new subject entry, edit, backup, invalid/cancel/confirmed restore, persistent offline reload")
         ctx.close()
+        server.offline = False
         # Existing damaged local storage must not be overwritten by onboarding.
         ctx=browser.new_context()
         page=ctx.new_page()
@@ -243,7 +258,8 @@ try:
         page.get_by_role("button",name="Replace records").click()
         assert state()==review_backup["state"]
         page.wait_for_function("navigator.serviceWorker.controller !== null")
-        ctx.set_offline(True)
+        server.offline = True
+        assert page.evaluate("url=>fetch(url,{cache:'no-store'}).then(()=>false,()=>true)", f"http://127.0.0.1:{server.server_port}/unavailable-probe")
         page.reload(wait_until="load")
         page.locator(".tab-bar").get_by_role("button",name="Review",exact=True).click()
         page.get_by_role("button",name="Manage prompts and history").click()
@@ -313,6 +329,7 @@ try:
         desktop_profile=state()
         desktop_time=page.evaluate("Date.now()")
         desktop_profile["settings"]["darkMode"]=True
+        server.offline = False
         ctx.close()
         ctx=browser.new_context(timezone_id="Australia/Melbourne",viewport={"width":1280,"height":900})
         page=ctx.new_page()
@@ -344,27 +361,36 @@ try:
         b.get_by_text("Saved on this device",exact=True).wait_for()
         a.evaluate("""() => { navigator.locks.request('studystreak-profile-write',()=>new Promise(resolve=>{window.releaseWrite=resolve;})); }""")
         a.wait_for_function("typeof window.releaseWrite === 'function'")
-        for tab,label in [(a,"First tab"),(b,"Second tab")]:
+        for index,(tab,label) in enumerate([(a,"First tab"),(b,"Second tab")],start=1):
             tab.get_by_role("button",name="Log study session").click()
             tab.get_by_label("Note").fill(label)
             tab.get_by_role("button",name="Save session").click()
             tab.get_by_text("Saving locally…",exact=True).wait_for()
+            # UI status alone does not establish which request reached the lock queue.
+            tab.wait_for_function("async expected => (await navigator.locks.query()).pending.filter(lock=>lock.name==='studystreak-profile-write').length===expected", arg=index)
         a.evaluate("window.releaseWrite()")
-        a.get_by_text("Saved on this device",exact=True).wait_for()
-        b.get_by_role("alert").filter(has_text="Another tab").wait_for()
+        # The application promises safety, not which competing tab wins. WebKit
+        # can dispatch lock callbacks in a different order from Chromium.
+        for tab in (a,b):
+            tab.wait_for_function("document.querySelector('.save-status').textContent !== 'Saving locally…'")
         saved=a.evaluate('JSON.parse(localStorage.getItem("studystreak_state_v1"))')
-        assert len(saved["sessions"])==1 and saved["sessions"][0]["note"]=="First tab"
-        with b.expect_download() as d:
-            b.get_by_role("button",name="Download current draft").click()
+        assert len(saved["sessions"])==1
+        winner_note=saved["sessions"][0]["note"]
+        assert winner_note in ("First tab","Second tab")
+        winner,loser,loser_note=(a,b,"Second tab") if winner_note=="First tab" else (b,a,"First tab")
+        winner.get_by_text("Saved on this device",exact=True).wait_for()
+        loser.get_by_role("alert").filter(has_text="Another tab").wait_for()
+        with loser.expect_download() as d:
+            loser.get_by_role("button",name="Download current draft").click()
         draft=json.loads(Path(d.value.path()).read_text())
-        assert len(draft["state"]["sessions"])==1 and draft["state"]["sessions"][0]["note"]=="Second tab"
-        b.once("dialog",lambda dlg:dlg.accept())
-        b.get_by_role("button",name="Reload saved profile").click()
-        b.get_by_text("Saved on this device",exact=True).wait_for()
-        b.get_by_role("button",name="History",exact=True).click()
-        b.get_by_role("button",name="Edit",exact=True).click()
-        assert b.get_by_label("Note").input_value()=="First tab"
-        b.get_by_role("button",name="Cancel").click()
+        assert len(draft["state"]["sessions"])==1 and draft["state"]["sessions"][0]["note"]==loser_note
+        loser.once("dialog",lambda dlg:dlg.accept())
+        loser.get_by_role("button",name="Reload saved profile").click()
+        loser.get_by_text("Saved on this device",exact=True).wait_for()
+        loser.get_by_role("button",name="History",exact=True).click()
+        loser.get_by_role("button",name="Edit",exact=True).click()
+        assert loser.get_by_label("Note").input_value()==winner_note
+        loser.get_by_role("button",name="Cancel").click()
         print("PASS: real Web Locks contention, stale-write rejection, recoverable draft, explicit reload")
         ctx.close()
         ctx=browser.new_context(accept_downloads=True,timezone_id="Australia/Melbourne")

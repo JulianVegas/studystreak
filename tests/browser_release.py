@@ -10,6 +10,12 @@ import json, os, re, shutil
 from playwright.sync_api import sync_playwright
 
 class NoCache(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if getattr(self.server, "offline", False):
+            self.close_connection = True
+            return
+        super().do_GET()
+
     def end_headers(self):
         self.send_header("Cache-Control","no-store")
         super().end_headers()
@@ -25,7 +31,12 @@ with TemporaryDirectory() as temp:
     url=f"http://127.0.0.1:{server.server_port}/"
     try:
         with sync_playwright() as p:
-            browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"),args=["--no-sandbox","--disable-dev-shm-usage"])
+            engine = os.environ.get("BROWSER_ENGINE", "chromium")
+            options = {"headless": True}
+            if engine == "chromium":
+                options.update(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"), args=["--no-sandbox", "--disable-dev-shm-usage"])
+            browser = getattr(p, engine).launch(**options)
+            print(f"Browser: {engine} {browser.version}")
             ctx=browser.new_context(timezone_id="Australia/Melbourne",viewport={"width":1280,"height":900})
             page=ctx.new_page()
             page.goto(url)
@@ -56,11 +67,12 @@ with TemporaryDirectory() as temp:
             # A new online navigation under the old controller still uses version A.
             page.reload(wait_until="load")
             assert page.locator("html").get_attribute("data-release")=="A"
-            ctx.set_offline(True)
+            server.offline = True
+            assert page.evaluate("url=>fetch(url,{cache:'no-store'}).then(()=>false,()=>true)", url+"unavailable-probe")
             page.reload(wait_until="load")
             page.get_by_role("button",name="History",exact=True).click()
             assert page.evaluate("localStorage.getItem('studystreak_state_v1')")==saved
-            ctx.set_offline(False)
+            server.offline = False
             page.close()
             page=ctx.new_page()
             page.goto(url)
@@ -68,12 +80,13 @@ with TemporaryDirectory() as temp:
             page.wait_for_function("navigator.serviceWorker.controller!==null")
             page.wait_for_function("(async()=>!(await caches.keys()).includes("+json.dumps(old)+"))()")
             assert page.evaluate("localStorage.getItem('studystreak_state_v1')")==saved
-            ctx.set_offline(True)
+            server.offline = True
+            assert page.evaluate("url=>fetch(url,{cache:'no-store'}).then(()=>false,()=>true)", url+"unavailable-probe")
             page.reload(wait_until="load")
             assert page.locator("html").get_attribute("data-release")=="B"
             page.get_by_role("button",name="History",exact=True).click()
             assert page.evaluate("localStorage.getItem('studystreak_state_v1')")==saved
-            print("PASS: actual Chromium service worker rollover; old and new releases consistent offline, profile unchanged.")
+            print(f"PASS: actual {engine} service worker rollover; old and new releases consistent offline, profile unchanged.")
             if os.environ.get("AXE_SCRIPT"):
                 # Populate realistic synthetic topic, prompt and assessment states.
                 page.get_by_role("button",name="Subjects",exact=True).click()
