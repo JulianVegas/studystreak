@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import "./App.css";
 import type { AppState, StudySettings } from "./types";
-import { loadState, saveState } from "./storage";
+import { loadState, STORAGE_KEY } from "./storage";
+import { browserProfileWriter, type WriteResult } from "./profileWriter";
 import {
   addSession,
   addSubject,
@@ -21,6 +22,7 @@ import { WeekView } from "./components/WeekView";
 import { StartSessionModal } from "./components/StartSessionModal";
 import { getStreaks } from "./streaks";
 import DataBackup from "./components/DataBackup";
+import { downloadStudyBackup } from "./backupDownload";
 import Onboarding from "./components/Onboarding";
 import Settings from "./components/Settings";
 import RecentSessions from "./components/RecentSessions";
@@ -40,35 +42,64 @@ import DailyBrief from "./components/DailyBrief";
 function App() {
   const [loaded] = useState(loadState);
   const [state, setState] = useState<AppState>(() => loaded.state ?? getDefaultState());
-  const [storageBlocked, setStorageBlocked] = useState(loaded.error !== null);
-  const [storageError, setStorageError] = useState(loaded.error);
+  const [writer]=useState(()=>browserProfileWriter(loaded.snapshot));
+  const blocked=useRef(loaded.error!==null);
+  const dirty=useRef(false);
+  const outstanding=useRef(0);
+  const sequence=useRef(0);
+  const restoring=useRef(false);
+  const [storageError,setStorageError]=useState(loaded.error);
+  const [saving,setSaving]=useState(false);
+  const [restoringUi,setRestoringUi]=useState(false);
   const [now, setNow] = useState(() => new Date());
+  const conflictMessage="Another tab or application changed the saved profile. Your current draft has not been written over it. Download your draft, then reload the latest saved profile.";
+  const reportWrite=(result:WriteResult)=>{
+    if(result==="conflict"||writer.conflict){blocked.current=true;setStorageError(conflictMessage);}
+    else if(result==="failed")setStorageError("Could not save on this device. Download a backup before leaving.");
+    else {dirty.current=false;setStorageError(null);}
+  };
   const commit = (next: AppState) => {
+    if(restoring.current)return;
     setState(next);
     setNow(new Date());
-    if (storageBlocked) return;
-    try {
-      saveState(next);
-      setStorageError(null);
-    } catch {
-      setStorageError("Could not save on this device. Download a backup before leaving.");
-    }
+    dirty.current=true;
+    if(blocked.current)return;
+    const id=++sequence.current;
+    outstanding.current++;setSaving(true);
+    void writer.write(next).then(result=>{
+      outstanding.current--;setSaving(outstanding.current>0);
+      if(result==="conflict"){blocked.current=true;setStorageError(conflictMessage);}
+      if(id===sequence.current)reportWrite(result);
+    });
   };
-  const restore = (next: AppState) => {
-    try {
-      saveState(next);
-      setState(next);
-      setStorageBlocked(false);
-      setStorageError(null);
-      setView("today");
-      setSelectedSubjectId(null);
-      setEditingSessionId(null);
-      setModalOpen(false);
-      return true;
-    } catch {
-      return false;
-    }
+  const restore = async(next: AppState) => {
+    if(restoring.current||outstanding.current>0)return false;
+    restoring.current=true;setRestoringUi(true);
+    const result=await writer.write(next);
+    restoring.current=false;setRestoringUi(false);
+    if(result!=="saved"){reportWrite(result);return false;}
+    setState(next);
+    setNow(new Date());
+    blocked.current=writer.conflict;dirty.current=false;
+    setStorageError(writer.conflict?conflictMessage:null);
+    setView("today");
+    setSelectedSubjectId(null);
+    setEditingSessionId(null);
+    setModalOpen(false);
+    return true;
   };
+  useEffect(()=>{
+    const check=(event:StorageEvent)=>{
+      if((event.key===STORAGE_KEY||event.key===null)&&writer.checkExternal()){
+        blocked.current=true;setStorageError(conflictMessage);
+      }
+    };
+    const guard=(event:BeforeUnloadEvent)=>{
+      if(dirty.current||outstanding.current>0||restoring.current){event.preventDefault();event.returnValue="";}
+    };
+    window.addEventListener("storage",check);window.addEventListener("beforeunload",guard);
+    return ()=>{window.removeEventListener("storage",check);window.removeEventListener("beforeunload",guard);};
+  },[writer,conflictMessage]);
   const [view, setView] = useState<MainView>("today");
   const mainRef=useRef<HTMLElement>(null);
   const lastView=useRef(view);
@@ -175,7 +206,8 @@ function App() {
 
   const effectiveSubjectId = activeSubjects.some(subject => subject.id === selectedSubjectId)
     ? selectedSubjectId : activeSubjects[0]?.id ?? null;
-  const warning = storageError ? <p className="card" role="alert">{storageError}</p> : null;
+  const warning = storageError ? <section className="card storage-warning"><p role="alert">{storageError}</p><div className="action-row"><button type="button" onClick={()=>{try{downloadStudyBackup(state);}catch{setStorageError("Could not export this draft. Do not close this tab.");}}}>Download current draft</button>{writer.conflict&&<button type="button" onClick={()=>{if(window.confirm("Reload the latest saved profile? Download your current draft first if you want to preserve it.")){dirty.current=false;window.location.reload();}}}>Reload saved profile</button>}</div></section> : null;
+  const saveStatus = <p className="save-status" role="status">{saving||restoringUi?"Saving locally…":storageError?"Not saved": "Saved on this device"}</p>;
   const backup = <DataBackup state={state} original={loaded.raw} onRestore={restore} />;
   const isOnboarded = state.subjects.length > 0;
 
@@ -208,8 +240,9 @@ function App() {
     <div className="app-shell workspace-shell">
       <a className="skip-link" href="#main-content">Skip to workspace</a>
       {warning}
+      {saveStatus}
       <Header onLog={()=>setModalOpen(true)} />
-      <div className="workspace-layout">
+      <div className="workspace-layout" inert={restoringUi}>
       <WorkspaceNav view={view} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
       <main className="content-column workspace-content" id="main-content" tabIndex={-1} ref={mainRef} aria-label={view+" workspace"}>
         {view === "today" && (

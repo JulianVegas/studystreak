@@ -1,4 +1,4 @@
-import { v4 as uuid } from "uuid";
+import { newId as uuid } from "./id.ts";
 import type { AppState, RecallRating, ReviewPrompt } from "./types";
 
 export const REVIEW_INTERVALS = [1, 3, 7, 14, 30] as const;

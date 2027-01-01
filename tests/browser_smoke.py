@@ -38,6 +38,7 @@ try:
         page.get_by_role("button",name="Log study session").click()
         page.get_by_role("button",name="Save session").click()
         def state():
+            page.wait_for_function("!document.querySelector('.save-status') || !document.querySelector('.save-status').textContent.includes('Saving locally')")
             return page.evaluate('JSON.parse(localStorage.getItem("studystreak_state_v1"))')
         assert len(state()["sessions"])==1
         page.get_by_role("button",name="Log study session").click()
@@ -93,6 +94,7 @@ try:
         page.get_by_role("button",name="Download original data").wait_for()
         page.locator('input[type=file]').set_input_files(file)
         page.get_by_role("button",name="Replace records").click()
+        page.get_by_role("navigation",name="Study workspace").wait_for()
         assert len(state()["sessions"])==1
         print("PASS: corrupt original preserved until confirmed restore")
         ctx.close()
@@ -328,6 +330,68 @@ try:
         assert page.evaluate("getComputedStyle(document.querySelector('.workspace-nav')).position")=="sticky"
         page.screenshot(path="/tmp/studystreak-workspace-desktop.png",full_page=True)
         print("PASS: desktop dark theme map, dashboard and responsive width")
+        ctx.close()
+        # Alpha 6: competing tabs on the same origin cannot silently clobber each other.
+        ctx=browser.new_context(accept_downloads=True,timezone_id="Australia/Melbourne")
+        a=ctx.new_page()
+        a.goto(f"http://127.0.0.1:{server.server_port}/")
+        a.get_by_placeholder("e.g. Calculus").fill("Concurrency test")
+        a.get_by_role("button",name="Add subject").click()
+        a.get_by_role("button",name="Start tracking").click()
+        a.get_by_text("Saved on this device",exact=True).wait_for()
+        b=ctx.new_page()
+        b.goto(f"http://127.0.0.1:{server.server_port}/")
+        b.get_by_text("Saved on this device",exact=True).wait_for()
+        a.evaluate("""() => { navigator.locks.request('studystreak-profile-write',()=>new Promise(resolve=>{window.releaseWrite=resolve;})); }""")
+        a.wait_for_function("typeof window.releaseWrite === 'function'")
+        for tab,label in [(a,"First tab"),(b,"Second tab")]:
+            tab.get_by_role("button",name="Log study session").click()
+            tab.get_by_label("Note").fill(label)
+            tab.get_by_role("button",name="Save session").click()
+            tab.get_by_text("Saving locally…",exact=True).wait_for()
+        a.evaluate("window.releaseWrite()")
+        a.get_by_text("Saved on this device",exact=True).wait_for()
+        b.get_by_role("alert").filter(has_text="Another tab").wait_for()
+        saved=a.evaluate('JSON.parse(localStorage.getItem("studystreak_state_v1"))')
+        assert len(saved["sessions"])==1 and saved["sessions"][0]["note"]=="First tab"
+        with b.expect_download() as d:
+            b.get_by_role("button",name="Download current draft").click()
+        draft=json.loads(Path(d.value.path()).read_text())
+        assert len(draft["state"]["sessions"])==1 and draft["state"]["sessions"][0]["note"]=="Second tab"
+        b.once("dialog",lambda dlg:dlg.accept())
+        b.get_by_role("button",name="Reload saved profile").click()
+        b.get_by_text("Saved on this device",exact=True).wait_for()
+        b.get_by_role("button",name="History",exact=True).click()
+        b.get_by_role("button",name="Edit",exact=True).click()
+        assert b.get_by_label("Note").input_value()=="First tab"
+        b.get_by_role("button",name="Cancel").click()
+        print("PASS: real Web Locks contention, stale-write rejection, recoverable draft, explicit reload")
+        ctx.close()
+        ctx=browser.new_context(accept_downloads=True,timezone_id="Australia/Melbourne")
+        page=ctx.new_page()
+        page.add_init_script("""{
+          const original=Storage.prototype.setItem;
+          Storage.prototype.setItem=function(k,v){if(window.failSave&&k==='studystreak_state_v1')throw new DOMException('Test quota','QuotaExceededError');return original.call(this,k,v);}
+        }""")
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.get_by_placeholder("e.g. Calculus").fill("Quota test")
+        page.get_by_role("button",name="Add subject").click()
+        page.get_by_role("button",name="Start tracking").click()
+        page.get_by_text("Saved on this device",exact=True).wait_for()
+        page.evaluate("window.failSave=true")
+        page.get_by_role("button",name="Log study session").click()
+        page.get_by_role("button",name="Save session").click()
+        page.get_by_text("Could not save on this device.",exact=False).wait_for()
+        assert len(state()["sessions"])==0
+        with page.expect_download() as d:
+            page.get_by_role("button",name="Download current draft").click()
+        assert len(json.loads(Path(d.value.path()).read_text())["state"]["sessions"])==1
+        page.evaluate("window.failSave=false")
+        page.get_by_role("button",name="Log study session").click()
+        page.get_by_role("button",name="Save session").click()
+        page.get_by_text("Saved on this device",exact=True).wait_for()
+        assert len(state()["sessions"])==2
+        print("PASS: quota failure preserves saved bytes and exports/retries unsaved draft")
         ctx.close()
         browser.close()
 finally:

@@ -1,27 +1,20 @@
 import { useRef, useState } from "react";
 import type { AppState } from "../types";
-import { parseBackup, serializeBackup } from "../storage";
-
-function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { parseBackup } from "../storage";
+import { download, downloadStudyBackup } from "../backupDownload";
 
 export default function DataBackup({ state, original, onRestore }: {
   state: AppState;
   original: string | null;
-  onRestore: (state: AppState) => boolean;
+  onRestore: (state: AppState) => Promise<boolean>;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState<AppState | null>(null);
+  const [replacing,setReplacing]=useState(false);
   const exportData = () => {
     try {
-      download(serializeBackup(state), `studystreak-${new Date().toISOString().slice(0,10)}.json`);
+      downloadStudyBackup(state);
       setMessage("Backup downloaded.");
     } catch {
       setMessage("Could not create a valid backup.");
@@ -50,10 +43,12 @@ export default function DataBackup({ state, original, onRestore }: {
     {pending && <div role="group" aria-label="Confirm restore">
       <p>Replace your current records with {pending.subjects.length} subjects, {pending.sessions.length} sessions, {pending.topics?.length ?? 0} topics and {pending.reviewPrompts?.length ?? 0} review prompts ({pending.reviewAttempts?.length ?? 0} attempts), plus {pending.assessments?.length ?? 0} assessments? Download your current backup first.</p>
       <div className="modal-actions">
-        <button type="button" onClick={() => setPending(null)}>Cancel</button>
-        <button type="button" onClick={() => {
-          if (onRestore(pending)) { setPending(null); setMessage("Backup restored."); }
+        <button type="button" disabled={replacing} onClick={() => setPending(null)}>Cancel</button>
+        <button type="button" disabled={replacing} onClick={async () => {
+          setReplacing(true);
+          if (await onRestore(pending)) { setPending(null); setMessage("Backup restored."); }
           else setMessage("Restore failed. Existing records are unchanged.");
+          setReplacing(false);
         }}>Replace records</button>
       </div>
     </div>}

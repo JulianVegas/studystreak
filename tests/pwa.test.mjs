@@ -38,3 +38,8 @@ test("unrelated requests, non-GET, and uncached paths are not intercepted",async
   assert.equal(await h.event("fetch",{method:"GET",url:"https://example.com/another",mode:"navigate"}),undefined);
   assert.equal(await h.event("fetch",{method:"GET",url:"https://example.com/study/unknown"}),undefined);
 });
+test("controlling worker serves its own release HTML while online, preventing mixed-version offline reloads",async()=>{
+  const h=harness();await h.event("install");
+  const result=await h.event("fetch",{method:"GET",url:"https://example.com/study/",mode:"navigate"});
+  assert.equal(await result.text(),"index.html");
+});

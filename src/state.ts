@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from "uuid";
+import { newId as uuidv4 } from "./id.ts";
 import type { AppState, Session, Subject } from "./types";
 
 export function getDefaultState(): AppState {

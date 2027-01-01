@@ -1,4 +1,4 @@
-import { v4 as uuid } from "uuid";
+import { newId as uuid } from "./id.ts";
 import type { AppState, FocusDraft } from "./types";
 
 export function focusElapsed(draft: FocusDraft, now: number): number {

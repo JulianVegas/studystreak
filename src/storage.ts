@@ -114,15 +114,17 @@ export function parseBackup(raw: string): AppState {
   return validateState(value.state);
 }
 
-export type LoadResult = { state: AppState | null; error: string | null; raw: string | null };
+export type LoadResult = { state: AppState | null; error: string | null; raw: string | null; snapshot: string | null | undefined };
 
 export function loadState(storage?: Pick<Storage, "getItem">): LoadResult {
   let raw: string | null = null;
+  let snapshot: string | null | undefined;
   try {
     raw = (storage ?? localStorage).getItem(STORAGE_KEY);
-    return { state: raw === null ? null : validateState(JSON.parse(raw)), error: null, raw: null };
+    snapshot=raw;
+    return { state: raw === null ? null : validateState(JSON.parse(raw)), error: null, raw: null, snapshot };
   } catch {
-    return { state: null, error: "Existing study data could not be read. It has not been changed. Restore a valid backup or download the original data.", raw };
+    return { state: null, error: "Existing study data could not be read. It has not been changed. Restore a valid backup or download the original data.", raw, snapshot };
   }
 }
 

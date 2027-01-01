@@ -31,7 +31,9 @@ self.addEventListener("fetch", (event: FetchEvent) => {
   const url = new URL(request.url);
   if (!url.href.startsWith(scope)) return;
   if (request.mode === "navigate" && (url.pathname === new URL(scope).pathname || url.pathname === new URL(shell).pathname)) {
-    event.respondWith(fetch(request).catch(async () => (await (await caches.open(cacheName)).match(shell)) ?? Response.error()));
+    // A controlling worker serves its own shell until a new worker activates.
+    // Network-first HTML could point at assets from a different release while offline.
+    event.respondWith((async () => (await (await caches.open(cacheName)).match(shell)) ?? fetch(request))());
   } else if (known.has(url.href)) {
     event.respondWith((async () => (await (await caches.open(cacheName)).match(request)) ?? fetch(request))());
   }

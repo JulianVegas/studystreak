@@ -1,4 +1,4 @@
-import { v4 as uuid } from "uuid";
+import { newId as uuid } from "./id.ts";
 import type { AppState, Assessment } from "./types";
 import { localDay, validDay, addCalendarDays } from "./review.ts";
 import { plannedStudyDays, weeklyTarget } from "./weekly.ts";

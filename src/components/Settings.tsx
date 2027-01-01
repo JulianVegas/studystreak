@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { StudySettings, Subject } from "../types";
 import { weeklyTarget, plannedStudyDays } from "../weekly";
 
@@ -28,14 +28,6 @@ export default function Settings({
   const [weekly, setWeekly] = useState(() => weeklyTarget(settings));
   const [studyDays, setStudyDays] = useState(() => plannedStudyDays(settings));
   const [darkMode, setDarkMode] = useState(settings.darkMode);
-
-  useEffect(() => {
-    setDailyTargetMinutes(settings.dailyTargetMinutes);
-    setStreakThresholdMinutes(settings.streakThresholdMinutes);
-    setDarkMode(settings.darkMode);
-    setWeekly(weeklyTarget(settings));
-    setStudyDays(plannedStudyDays(settings));
-  }, [settings]);
 
   const isValid = [dailyTargetMinutes, streakThresholdMinutes, weekly].every(v => Number.isFinite(v) && v > 0) && studyDays.length > 0;
 

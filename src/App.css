@@ -928,3 +928,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .brief-week .weekly-progress::-webkit-progress-bar {background:#ffffff30;}
 .brief-week .weekly-progress::-webkit-progress-value {background:#a9c6ff;}
 .brief-week .weekly-progress::-moz-progress-bar {background:#a9c6ff;}
+/* Explicit storage state and recoverable conflicts. */
+.workspace-shell .save-status {font-size:.75rem;color:var(--workspace-muted);margin:0;align-self:flex-end;}
+.storage-warning {border-left:4px solid #b45309;}
+.storage-warning button {min-height:44px;border:1px solid var(--workspace-line);background:var(--workspace-card);color:var(--workspace-text);padding:.55rem .8rem;border-radius:.65rem;font:inherit;}
+.workspace-content .review-stat-grid span,.workspace-content .review-list small {color:var(--workspace-muted);}
