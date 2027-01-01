@@ -41,7 +41,7 @@ export function renameSubject(
 
 export function deleteSubject(state: AppState, subjectId: string): AppState {
   if (state.sessions.some(s => s.subjectId === subjectId) || state.topics?.some(t => t.subjectId === subjectId) ||
-      state.focus?.subjectId === subjectId) return state;
+      state.focus?.subjectId === subjectId || state.assessments?.some(a => a.subjectId === subjectId)) return state;
   return {
     ...state,
     subjects: state.subjects.filter((subject) => subject.id !== subjectId),

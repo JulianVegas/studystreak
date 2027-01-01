@@ -108,10 +108,11 @@ test("manual scheduling and archives preserve honest past attempts",()=>{
   state=archiveReviewPrompt(state,prompt,false);
   assert.equal(duePrompts(state,"2027-03-13").length,1);
 });
-test("v3 backups roundtrip review records, v1 and v2 remain accepted",()=>{
+test("v4 backups roundtrip review records, v1 through v3 remain accepted",()=>{
   let {state,prompt}=profile();
   state=attempt(state,prompt,first);
   assert.deepEqual(parseBackup(serializeBackup(state)),JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(parseBackup(JSON.stringify({format:"StudyStreak",version:3,state})),JSON.parse(JSON.stringify(state)));
   for (const version of [1,2]) assert.deepEqual(parseBackup(JSON.stringify({format:"StudyStreak",version,state:getDefaultState()})),getDefaultState());
 });
 test("backup rejects malformed, duplicate, orphan and inconsistent review data",()=>{

@@ -190,11 +190,38 @@ try:
         page.get_by_label("New review date").fill(new_due)
         page.get_by_role("button",name="Save date",exact=True).click()
         assert state()["reviewPrompts"][0]["dueOn"]==new_due
+        # Alpha 3: deadlines, explicit estimate, completion and reopening survive reload.
+        page.get_by_role("button",name="Planner",exact=True).click()
+        page.get_by_role("button",name="New assessment").click()
+        page.get_by_label("Assessment title").fill("Research report")
+        page.get_by_label("Due date").fill(new_due)
+        page.get_by_label("Remaining minutes (optional)").fill("360")
+        page.get_by_label("Assessment notes / next steps").fill("Review sources")
+        page.get_by_role("button",name="Add assessment").click()
+        assert state()["assessments"][0]["remainingMinutes"]==360
+        assert page.get_by_text("Research report",exact=True).count()>=1
+        page.get_by_role("button",name="Edit assessment").click()
+        page.get_by_label("Remaining minutes (optional)").fill("90")
+        page.get_by_role("button",name="Save assessment").click()
+        assert state()["assessments"][0]["remainingMinutes"]==90
+        page.get_by_role("button",name="Mark complete").click()
+        assert state()["assessments"][0]["done"] is True
+        page.get_by_role("button",name="Show completed and archived (1)").click()
+        page.get_by_role("button",name="Reopen").click()
+        assert state()["assessments"][0]["done"] is False
+        page.get_by_role("button",name="Remove",exact=True).click()
+        page.get_by_role("button",name="Keep assessment").click()
+        assert len(state()["assessments"])==1
+        page.reload()
+        page.get_by_role("button",name="Planner",exact=True).click()
+        page.get_by_text("Review sources",exact=True).wait_for()
+        assert state()["assessments"][0]["remainingMinutes"]==90
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.get_by_role("button",name="Settings",exact=True).click()
         with page.expect_download() as d:
             page.get_by_role("button",name="Download backup").click()
         review_backup=json.loads(Path(d.value.path()).read_text())
-        assert review_backup["version"]==3
+        assert review_backup["version"]==4
         assert len(review_backup["state"]["reviewAttempts"])==2
         restore_file={"name":"alpha2.json","mimeType":"application/json","buffer":json.dumps(review_backup).encode()}
         page.locator('input[type=file]').set_input_files(restore_file)
@@ -207,6 +234,10 @@ try:
         page.get_by_role("button",name="Manage prompts and history").click()
         page.get_by_text("Explain what makes a possible biosignature.",exact=True).wait_for()
         assert len(state()["reviewAttempts"])==2
+        page.get_by_role("button",name="Planner",exact=True).click()
+        page.get_by_text("Review sources",exact=True).wait_for()
+        assert state()["assessments"][0]["remainingMinutes"]==90
+        print("PASS: assessment add/edit, complete/reopen, cancel removal, mobile layout, backup and offline persistence")
         print("PASS: active recall hidden-answer workflow, skip, confidence, feedback, delayed queue, revision history, archive/reschedule and offline data (mobile)")
         ctx.close()
         browser.close()

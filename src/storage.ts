@@ -1,8 +1,9 @@
 import type { AppState } from "./types";
 import { validDay, REVIEW_INTERVALS } from "./review.ts";
+import { validEstimate } from "./planner.ts";
 
 export const STORAGE_KEY = "studystreak_state_v1";
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -91,6 +92,14 @@ export function validateState(value: unknown): AppState {
       throw new Error("Invalid review record or missing prompt revision.");
     attemptIds.add(attempt.id);
   }
+  if (value.assessments !== undefined && !Array.isArray(value.assessments)) throw new Error("Invalid assessment list.");
+  const assessmentIds = new Set<string>();
+  for (const a of value.assessments ?? []) {
+    if (!object(a) || !nonempty(a.id) || assessmentIds.has(a.id) || !nonempty(a.subjectId) || !ids.has(a.subjectId) ||
+        !nonempty(a.title) || !validDay(a.dueOn) || !validEstimate(a.remainingMinutes) || typeof a.done !== "boolean" ||
+        (a.notes !== undefined && typeof a.notes !== "string")) throw new Error("Invalid assessment or missing subject.");
+    assessmentIds.add(a.id);
+  }
   return value as unknown as AppState;
 }
 
@@ -100,7 +109,7 @@ export function serializeBackup(state: AppState): string {
 
 export function parseBackup(raw: string): AppState {
   const value: unknown = JSON.parse(raw);
-  if (!object(value) || value.format !== "StudyStreak" || (value.version !== 1 && value.version !== 2 && value.version !== BACKUP_VERSION))
+  if (!object(value) || value.format !== "StudyStreak" || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== BACKUP_VERSION))
     throw new Error("Unsupported StudyStreak backup format or version.");
   return validateState(value.state);
 }

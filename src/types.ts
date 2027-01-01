@@ -53,6 +53,7 @@ export interface AppState {
   breakUntil?: string;
   reviewPrompts?: ReviewPrompt[];
   reviewAttempts?: ReviewAttempt[];
+  assessments?: Assessment[];
 }
 
 export type RecallRating = "again" | "partial" | "recalled";
@@ -88,4 +89,14 @@ export interface ReviewAttempt {
   dueOnAfter: string;
   stageAfter: number;
   scheduleVersion: 1;
+}
+
+export interface Assessment {
+  id: string;
+  subjectId: string;
+  title: string;
+  dueOn: string;
+  remainingMinutes?: number; // learner's estimate, not measured time
+  done: boolean;
+  notes?: string;
 }

@@ -83,3 +83,11 @@ Review attempts are separate from study minutes, store the prompt's revision and
 Backups are now version 3, still accepting versions 1 and 2. Existing subjects, timers and study history are unchanged. The recall engine has unit tests for calendar boundaries, due/early/overdue reviews, feedback records, revision history, backup validation and archived prompts; the Chromium smoke test checks the actual interactive and offline workflows.
 
 This follows the [learning-science evidence](docs/LEARNING_SCIENCE.md) but does not claim StudyStreak's effectiveness has been experimentally demonstrated. Next: deadlines, workload planning, honest analytics and the visual knowledge workspace.
+
+## StudyStreak 2.0 alpha A3 — academic planner
+
+Create assessments for a subject with a local deadline, optional remaining-work estimate, and notes. Edit the estimate as work progresses, mark complete/reopen deliberately, or remove after explicit confirmation. Completion is not inferred from study time. Archived subjects retain their assessments but are excluded from the active queue.
+
+The seven-day planner suggests a workload, not calendar bookings. It divides the user's weekly study target across configured study days, subtracts today's logged minutes from today's allowance, and allocates estimated work with deadlines within the next seven days earliest-deadline first. Rest days are not assigned work. The planner never schedules work after its deadline, reports minutes that cannot fit, and surfaces overdue, unestimated and later tasks separately. This deliberately simple heuristic is transparent and does not account for time-of-day deadlines, actual availability, or work beyond the horizon; leave capacity for retrieval practice and other learning.
+
+Assessments are included in version 4 backups, with versions 1–3 still supported. No sync or external calendar access is required.

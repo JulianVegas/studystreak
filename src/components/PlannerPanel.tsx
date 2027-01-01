@@ -1,0 +1,86 @@
+import { useState } from "react";
+import type { AppState, Assessment } from "../types";
+import { localDay } from "../review";
+import { planWeek, saveAssessment, setAssessmentDone, removeAssessment } from "../planner";
+
+const displayDate=(day:string)=>new Date(day+"T00:00:00Z").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+const minutes=(n:number)=>n<60?`${n} min`:`${Math.floor(n/60)}h${n%60?` ${n%60}m`:""}`;
+
+function AssessmentForm({state,now,entry,onChange,onClose}:{state:AppState;now:Date;entry?:Assessment;onChange:(s:AppState)=>void;onClose:()=>void}) {
+  const subjects=state.subjects.filter(s=>!s.archived || s.id===entry?.subjectId);
+  const [subjectId,setSubjectId]=useState(entry?.subjectId ?? subjects[0]?.id ?? "");
+  const [title,setTitle]=useState(entry?.title ?? "");
+  const [dueOn,setDueOn]=useState(entry?.dueOn ?? localDay(now));
+  const [estimate,setEstimate]=useState(entry?.remainingMinutes?.toString() ?? "");
+  const [notes,setNotes]=useState(entry?.notes ?? "");
+  const [error,setError]=useState("");
+  return <form className="stacked assessment-form" onSubmit={event=>{
+    event.preventDefault();
+    const next=saveAssessment(state,{subjectId,title,dueOn,remainingMinutes:estimate.trim()?Number(estimate):undefined,notes},entry?.id);
+    if(next===state){setError("Check the subject, title, date and remaining time.");return;}
+    onChange(next);onClose();
+  }}>
+    <h3>{entry?"Edit assessment":"New assessment"}</h3>
+    <label>Assessment subject<select value={subjectId} onChange={e=>setSubjectId(e.target.value)} required>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}{s.archived?" (archived)":""}</option>)}</select></label>
+    <label>Assessment title<input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="e.g. Astrobiology research report" /></label>
+    <div className="field-grid planner-fields">
+      <label>Due date<input type="date" value={dueOn} onChange={e=>setDueOn(e.target.value)} required /></label>
+      <label>Remaining minutes (optional)<input type="number" min="1" max="100000" step="1" value={estimate} onChange={e=>setEstimate(e.target.value)} placeholder="Unestimated" /></label>
+    </div>
+    <label>Assessment notes / next steps<textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={3}/></label>
+    <p className="muted">Update the remaining estimate as you work. Logged study time never automatically marks a task complete.</p>
+    {error && <p role="alert">{error}</p>}
+    <div className="action-row"><button type="submit">{entry?"Save assessment":"Add assessment"}</button><button type="button" onClick={onClose}>Cancel</button></div>
+  </form>;
+}
+
+export default function PlannerPanel({state,now,onChange,onCourses,onSettings}:{state:AppState;now:Date;onChange:(s:AppState)=>void;onCourses:()=>void;onSettings:()=>void}) {
+  const [editing,setEditing]=useState<string|null>(null);
+  const [deleting,setDeleting]=useState<string|null>(null);
+  const [showHistory,setShowHistory]=useState(false);
+  const plan=planWeek(state,now);
+  const all=state.assessments ?? [];
+  const active=state.subjects.filter(s=>!s.archived);
+  const completed=all.filter(a=>a.done || !active.some(s=>s.id===a.subjectId));
+  const name=(id:string)=>all.find(a=>a.id===id)?.title ?? "Assessment";
+  const list=(items:Assessment[])=>items.length?<ul className="review-list assessment-list">{items.map(a=><li key={a.id}>
+    <div className="library-entry"><strong>{a.title}</strong><small>{state.subjects.find(s=>s.id===a.subjectId)?.name} · Due {displayDate(a.dueOn)} · {a.done?"Completed":a.remainingMinutes===undefined?"Time not estimated":minutes(a.remainingMinutes)+" remaining"}</small>
+      {a.notes&&<p className="review-text">{a.notes}</p>}
+      {plan.unallocated.find(x=>x.id===a.id)&&<p className="planner-warning">{minutes(plan.unallocated.find(x=>x.id===a.id)!.minutes)} not allocated before deadline</p>}
+      <div className="action-row">
+        <button type="button" onClick={()=>onChange(setAssessmentDone(state,a.id,!a.done))}>{a.done?"Reopen":"Mark complete"}</button>
+        <button type="button" onClick={()=>{setDeleting(null);setEditing(a.id);}}>Edit assessment</button>
+        <button type="button" onClick={()=>setDeleting(a.id)}>Remove</button>
+      </div>
+      {deleting===a.id&&<div role="group" aria-label="Confirm assessment removal"><p>Remove this assessment and its notes? Study logs are unaffected.</p><button type="button" onClick={()=>{onChange(removeAssessment(state,a.id));setDeleting(null);if(editing===a.id)setEditing(null);}}>Confirm remove</button><button type="button" onClick={()=>setDeleting(null)}>Keep assessment</button></div>}
+      {editing===a.id&&<AssessmentForm key={a.id} entry={a} state={state} now={now} onChange={onChange} onClose={()=>setEditing(null)}/>}
+    </div>
+  </li>)}</ul>:<p className="muted">None.</p>;
+  return <div className="planner-workspace">
+    <section className="card planner-overview">
+      <p className="eyebrow">ACADEMIC PLANNER</p><h2>Make room for what matters</h2>
+      <div className="review-stat-grid"><div><strong>{plan.upcoming.length}</strong><span>Due in 7 days</span></div><div><strong>{plan.overdue.length}</strong><span>Past deadline</span></div><div><strong>{minutes(plan.plannedMinutes)}</strong><span>Suggested work</span></div></div>
+      {active.length?<button type="button" onClick={()=>setEditing("new")}>New assessment</button>:<button type="button" onClick={onCourses}>Create a subject first</button>}
+      {editing==="new"&&<AssessmentForm state={state} now={now} onChange={onChange} onClose={()=>setEditing(null)}/>}
+    </section>
+    <section className="card">
+      <h2>Next seven days</h2>
+      <p className="muted">A suggested workload, not a calendar booking. The weekly study target is divided across your planned study days; today's logged time reduces today's allowance. Work due within seven days is allocated earliest deadline first, keeping rest days free. No time is placed after a deadline.</p>
+      <button type="button" onClick={onSettings}>Adjust study target and rest days</button>
+      {plan.unallocatedMinutes>0&&<p className="planner-warning" role="status">{minutes(plan.unallocatedMinutes)} cannot fit before the listed deadlines. Consider changing estimates, priorities or the study target.</p>}
+      {plan.overdue.length>0&&<p className="planner-warning">Past-deadline tasks are not automatically scheduled. Review their dates or next steps.</p>}
+      {plan.unknown.length>0&&<p className="muted">{plan.unknown.length} upcoming assessment(s) have no remaining-time estimate, so this workload is incomplete.</p>}
+      <div className="planner-days">
+        {plan.days.map(d=><article key={d.date} className="planner-day">
+          <div className="planner-day-header"><strong>{displayDate(d.date)}{d.date===plan.today?" · Today":""}</strong><small>{d.rest?"Planned rest":`${minutes(d.capacity-d.available)} of ${minutes(d.capacity)}`}</small></div>
+          {d.capacity>0&&<progress className="weekly-progress" max={d.capacity} value={d.capacity-d.available} aria-label={`Allocated workload for ${displayDate(d.date)}`}/>}
+          {d.allocations.length>0?<ul>{d.allocations.map(a=><li key={a.id}>{name(a.id)} <strong>{minutes(a.minutes)}</strong></li>)}</ul>:<p className="muted">{d.rest?"No work assigned.":"No estimated assessment work assigned."}</p>}
+          {!d.rest&&d.available>0&&<small>{minutes(d.available)} of target unallocated; leave room for other study and breaks.</small>}
+        </article>)}
+      </div>
+    </section>
+    <section className="card"><h2>Past deadline</h2>{list(plan.overdue)}<h2>Due within seven days</h2>{list(plan.upcoming)}<h2>Later deadlines</h2>{list(plan.later)}
+      <button type="button" aria-expanded={showHistory} onClick={()=>setShowHistory(!showHistory)}>{showHistory?"Hide":"Show"} completed and archived ({completed.length})</button>{showHistory&&list(completed)}
+    </section>
+  </div>;
+}

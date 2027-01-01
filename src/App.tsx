@@ -32,9 +32,11 @@ import CourseEditor from "./components/CourseEditor";
 import { startFocus, pauseFocus, resumeFocus, finishFocus } from "./focus";
 import { isPlannedRestDay } from "./weekly";
 import ReviewPanel from "./components/ReviewPanel";
+import PlannerPanel from "./components/PlannerPanel";
+import { planWeek } from "./planner";
 import { duePrompts, localDay } from "./review";
 
-type MainView = "today" | "week" | "subjects" | "review" | "history" | "settings";
+type MainView = "today" | "week" | "subjects" | "review" | "planner" | "history" | "settings";
 
 function App() {
   const [loaded] = useState(loadState);
@@ -165,6 +167,7 @@ function App() {
   };
 
 
+  const plan = planWeek(state, now);
   const activeSubjects = state.subjects.filter((subject) => !subject.archived);
   const allSubjects = state.subjects;
 
@@ -227,6 +230,7 @@ function App() {
             Subjects
           </button>
           <button type="button" className={`tab-button ${view === "review" ? "tab-button--active" : ""}`} onClick={()=>setView("review")}>Review</button>
+          <button type="button" className={`tab-button ${view === "planner" ? "tab-button--active" : ""}`} onClick={()=>setView("planner")}>Planner</button>
           <button
             className={`tab-button ${
               view === "history" ? "tab-button--active" : ""
@@ -266,6 +270,7 @@ function App() {
               <p className="muted">A few minutes of retrieval practice can make your next study session more useful.</p>
               <button type="button" onClick={()=>setView("review")}>Open review workspace</button>
             </section>
+            <section className="card planner-overview"><p className="eyebrow">ACADEMIC PLANNER</p><h2>{plan.upcoming.length} assessments due in 7 days</h2>{plan.overdue.length>0&&<p>{plan.overdue.length} past deadline</p>}<button type="button" onClick={()=>setView("planner")}>Open academic planner</button></section>
             <TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} />
           </>
         )}
@@ -274,6 +279,7 @@ function App() {
           <button type="button" onClick={() => setView("today")}>Return to timer</button>
         </section>}
 
+        {view === "planner" && <PlannerPanel state={state} now={now} onChange={commit} onCourses={()=>setView("subjects")} onSettings={()=>setView("settings")} />}
         {view === "review" && <ReviewPanel state={state} onChange={commit} onCourses={()=>setView("subjects")} />}
         {view === "history" && (
           <RecentSessions
