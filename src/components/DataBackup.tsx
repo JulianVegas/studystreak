@@ -48,7 +48,7 @@ export default function DataBackup({ state, original, onRestore }: {
       }
     }} />
     {pending && <div role="group" aria-label="Confirm restore">
-      <p>Replace your current records with {pending.subjects.length} subjects and {pending.sessions.length} sessions? Download your current backup first.</p>
+      <p>Replace your current records with {pending.subjects.length} subjects, {pending.sessions.length} sessions, {pending.topics?.length ?? 0} topics and {pending.reviewPrompts?.length ?? 0} review prompts ({pending.reviewAttempts?.length ?? 0} attempts)? Download your current backup first.</p>
       <div className="modal-actions">
         <button type="button" onClick={() => setPending(null)}>Cancel</button>
         <button type="button" onClick={() => {

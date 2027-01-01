@@ -71,3 +71,15 @@ This first alpha adds a course/topic workspace (existing subjects remain intact)
 - Stopwatch time uses wall-clock time while running, even during tab closure, so pause it before stepping away. Saving requires deliberate confirmation; it is possible to correct the logged duration. Multiple independent tabs editing the same profile concurrently are not yet coordinated.
 
 The alpha is intentionally not an efficacy claim: time and topic coverage are not mastery. The next stage is the topic-linked recall/revision engine, with the [learning-science design](docs/LEARNING_SCIENCE.md) and [engagement research](docs/ENGAGEMENT_DESIGN.md) as references.
+
+## StudyStreak 2.0 alpha A2 — retrieval and spaced review
+
+The Review workspace connects learner-authored questions and reference answers to existing topics. Try an answer before revealing the reference, then compare, self-rate the result, optionally record pre-check confidence and write a correction. Skip without recording at any point. No AI grading or automatically generated answer keys.
+
+New prompts are due on the local calendar day of creation. A successful due review moves through an intentionally transparent 1, 3, 7, 14 and 30-day interval ladder; successful early practice does not postpone a due review. Partial recall lowers a stage and retries tomorrow; failed recall resets it. If the original due date is earlier, retain that earlier date. Dates can be changed deliberately. Missed reviews aren't punitive and there is no compulsory completion. These intervals are a starting heuristic, not an individualized, validated predictor of memory.
+
+Review attempts are separate from study minutes, store the prompt's revision and the actual question, reference, learner response, outcome, confidence, correction, and scheduled dates. Changing a question or answer resets the new revision's schedule without deleting old observations. Archive/unarchive and manual rescheduling preserve history. The overview clearly reports self-rated scheduled later-day attempts on current active revisions, rather than a mastery percentage.
+
+Backups are now version 3, still accepting versions 1 and 2. Existing subjects, timers and study history are unchanged. The recall engine has unit tests for calendar boundaries, due/early/overdue reviews, feedback records, revision history, backup validation and archived prompts; the Chromium smoke test checks the actual interactive and offline workflows.
+
+This follows the [learning-science evidence](docs/LEARNING_SCIENCE.md) but does not claim StudyStreak's effectiveness has been experimentally demonstrated. Next: deadlines, workload planning, honest analytics and the visual knowledge workspace.

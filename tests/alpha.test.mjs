@@ -11,14 +11,14 @@ function profile() {
   state = addTopic(state,id,"Biosignatures");
   return {state,id,topic:state.topics[0].id};
 }
-test("v1 legacy backup is read without dropping records, v2 remains round-trip",()=>{
+test("v1 legacy backup is read without dropping records, v3 remains round-trip",()=>{
   const legacy = getDefaultState();
   const decoded = parseBackup(JSON.stringify({format:"StudyStreak",version:1,state:legacy}));
   assert.deepEqual(decoded,legacy);
   const {state,id,topic} = profile();
   const next = startFocus(state,id,topic,"interval",25,5,start);
   const restored = parseBackup(serializeBackup(next));
-  assert.equal(JSON.parse(serializeBackup(next)).version,2);
+  assert.equal(JSON.parse(serializeBackup(next)).version,3);
   // JSON omits undefined fields; all persisted data is stable.
   assert.deepEqual(restored,JSON.parse(JSON.stringify(next)));
 });

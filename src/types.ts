@@ -51,4 +51,41 @@ export interface AppState {
   topics?: Topic[];
   focus?: FocusDraft;
   breakUntil?: string;
+  reviewPrompts?: ReviewPrompt[];
+  reviewAttempts?: ReviewAttempt[];
+}
+
+export type RecallRating = "again" | "partial" | "recalled";
+
+export interface ReviewPrompt {
+  id: string;
+  topicId: string;
+  question: string;
+  answerKey: string;
+  source?: string;
+  createdAt: string;
+  revision: number;
+  stage: number;
+  dueOn: string; // local calendar date YYYY-MM-DD
+  archived?: boolean;
+}
+
+export interface ReviewAttempt {
+  id: string;
+  promptId: string;
+  promptRevision: number;
+  question: string;
+  answerKey: string;
+  source?: string;
+  response: string;
+  couldNotRecall: boolean;
+  confidence?: number; // before reveal, 1–5
+  rating: RecallRating; // learner's own assessment, not an external grade
+  correction?: string;
+  reviewedAt: string;
+  reviewedOn: string;
+  dueOnBefore: string;
+  dueOnAfter: string;
+  stageAfter: number;
+  scheduleVersion: 1;
 }

@@ -1,7 +1,8 @@
 import type { AppState } from "./types";
+import { validDay, REVIEW_INTERVALS } from "./review.ts";
 
 export const STORAGE_KEY = "studystreak_state_v1";
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -62,6 +63,34 @@ export function validateState(value: unknown): AppState {
       throw new Error("Invalid stopwatch configuration.");
     if (value.breakUntil !== undefined) throw new Error("Focus and break cannot run simultaneously.");
   }
+  const prompts = new Map<string, number>();
+  if (value.reviewPrompts !== undefined && !Array.isArray(value.reviewPrompts)) throw new Error("Invalid review prompt list.");
+  for (const prompt of value.reviewPrompts ?? []) {
+    if (!object(prompt) || !nonempty(prompt.id) || prompts.has(prompt.id) || !nonempty(prompt.topicId) || !topicSubjects.has(prompt.topicId) ||
+        !nonempty(prompt.question) || !nonempty(prompt.answerKey) || (prompt.source !== undefined && typeof prompt.source !== "string") ||
+        !date(prompt.createdAt) || !positive(prompt.revision) || !Number.isInteger(prompt.revision) ||
+        typeof prompt.stage !== "number" || !Number.isInteger(prompt.stage) || prompt.stage<0 || prompt.stage>REVIEW_INTERVALS.length ||
+        !validDay(prompt.dueOn) || (prompt.archived !== undefined && typeof prompt.archived !== "boolean"))
+      throw new Error("Invalid review prompt or missing topic.");
+    prompts.set(prompt.id,prompt.revision);
+  }
+  if (value.reviewAttempts !== undefined && !Array.isArray(value.reviewAttempts)) throw new Error("Invalid review attempt list.");
+  const attemptIds = new Set<string>();
+  for (const attempt of value.reviewAttempts ?? []) {
+    if (!object(attempt) || !nonempty(attempt.id) || attemptIds.has(attempt.id) || !nonempty(attempt.promptId) || !prompts.has(attempt.promptId) ||
+        !positive(attempt.promptRevision) || !Number.isInteger(attempt.promptRevision) || attempt.promptRevision > (prompts.get(attempt.promptId) ?? 0) ||
+        !nonempty(attempt.question) || !nonempty(attempt.answerKey) || (attempt.source !== undefined && typeof attempt.source !== "string") ||
+        typeof attempt.response !== "string" || typeof attempt.couldNotRecall !== "boolean" ||
+        (attempt.couldNotRecall ? !!attempt.response.trim() || attempt.rating !== "again" : !attempt.response.trim()) ||
+        (attempt.confidence !== undefined && (typeof attempt.confidence !== "number" || !Number.isInteger(attempt.confidence) || attempt.confidence<1 || attempt.confidence>5)) ||
+        (attempt.rating !== "again" && attempt.rating !== "partial" && attempt.rating !== "recalled") ||
+        (attempt.correction !== undefined && typeof attempt.correction !== "string") ||
+        !date(attempt.reviewedAt) || !validDay(attempt.reviewedOn) || !validDay(attempt.dueOnBefore) || !validDay(attempt.dueOnAfter) ||
+        attempt.dueOnAfter<=attempt.reviewedOn ||
+        typeof attempt.stageAfter !== "number" || !Number.isInteger(attempt.stageAfter) || attempt.stageAfter<0 || attempt.stageAfter>REVIEW_INTERVALS.length || attempt.scheduleVersion!==1)
+      throw new Error("Invalid review record or missing prompt revision.");
+    attemptIds.add(attempt.id);
+  }
   return value as unknown as AppState;
 }
 
@@ -71,7 +100,7 @@ export function serializeBackup(state: AppState): string {
 
 export function parseBackup(raw: string): AppState {
   const value: unknown = JSON.parse(raw);
-  if (!object(value) || value.format !== "StudyStreak" || (value.version !== 1 && value.version !== BACKUP_VERSION))
+  if (!object(value) || value.format !== "StudyStreak" || (value.version !== 1 && value.version !== 2 && value.version !== BACKUP_VERSION))
     throw new Error("Unsupported StudyStreak backup format or version.");
   return validateState(value.state);
 }

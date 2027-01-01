@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import json
+import re
 import os
 from playwright.sync_api import sync_playwright
 
@@ -85,6 +86,7 @@ try:
         # Alpha: legacy storage, topic creation, persistent timer and flexible goals.
         ctx=browser.new_context(timezone_id="Australia/Melbourne",viewport={"width":390,"height":844})
         page=ctx.new_page()
+        page.clock.install()
         page.set_default_timeout(8000)
         legacy={"subjects":[{"id":"legacy","name":"Astronomy","createdAt":"2026-12-01T00:00:00Z"}],"sessions":[],"settings":{"dailyTargetMinutes":120,"streakThresholdMinutes":30,"darkMode":False}}
         page.add_init_script("if (!localStorage.getItem('studystreak_state_v1')) localStorage.setItem('studystreak_state_v1', "+json.dumps(json.dumps(legacy))+");")
@@ -117,7 +119,6 @@ try:
         page.locator(".focus-card select").nth(2).select_option("interval")
         page.get_by_label("Focus minutes").fill("1")
         page.get_by_label("Break minutes").fill("2")
-        page.clock.install()
         page.get_by_role("button",name="Start focus timer").click()
         page.clock.fast_forward(70_000)
         page.get_by_text("Focus interval finished",exact=False).wait_for()
@@ -136,6 +137,77 @@ try:
         page.get_by_role("button",name="This week",exact=True).click()
         page.get_by_text("Weekly target: 600 min").wait_for()
         print("PASS: legacy profile, new academic topics, paused timer reload, notes, capped interval, separate rest, flexible weekly plan (mobile viewport)")
+        # Alpha 2: answer is concealed until attempt, feedback is explicit,
+        # scheduled later-day review and historical prompt revisions survive.
+        original_session_count=len(state()["sessions"])
+        page.locator(".tab-bar").get_by_role("button",name="Review",exact=True).click()
+        page.get_by_role("button",name="New recall prompt").click()
+        page.get_by_label("Question or problem").fill("What is a biosignature?")
+        page.get_by_label("Reference answer / rubric").fill("An observable indicator of possible life.")
+        page.get_by_label("Source (optional)").fill("Synthetic course notes")
+        page.get_by_role("button",name="Add recall prompt").click()
+        prompt=state()["reviewPrompts"][0]["id"]
+        assert state()["reviewPrompts"][0]["topicId"]==topic
+        page.get_by_role("button",name="Start next due review").click()
+        assert not page.get_by_text("An observable indicator of possible life.",exact=True).is_visible()
+        assert not page.get_by_role("button",name="Check answer").is_enabled()
+        page.get_by_role("button",name="Skip without recording").click()
+        assert not state().get("reviewAttempts")
+        page.get_by_role("button",name="Start next due review").click()
+        page.get_by_label("Your answer").fill("An indicator suggesting the presence of life.")
+        page.get_by_label("Confidence before checking (optional)").select_option("4")
+        page.get_by_role("button",name="Check answer").click()
+        page.get_by_text("An observable indicator of possible life.",exact=True).wait_for()
+        page.get_by_label("What would you correct? (optional)").fill("Remember that the signal is not conclusive.")
+        page.get_by_role("button",name=re.compile("Recalled accurately")).click()
+        assert len(state()["reviewAttempts"])==1
+        assert state()["reviewAttempts"][0]["confidence"]==4
+        assert state()["reviewAttempts"][0]["promptId"]==prompt
+        assert len(state()["sessions"])==original_session_count
+        assert not page.get_by_role("button",name="Start next due review").is_enabled()
+        page.clock.fast_forward(86_400_000)
+        page.get_by_role("button",name="Start next due review").click()
+        page.get_by_role("button",name="I couldn't recall").click()
+        assert not page.get_by_role("button",name=re.compile("Recalled accurately")).is_enabled()
+        page.get_by_role("button",name=re.compile("Couldn't recall")).click()
+        assert state()["reviewAttempts"][-1]["couldNotRecall"] is True
+        assert state()["reviewPrompts"][0]["stage"]==0
+        page.get_by_role("button",name="Manage prompts and history").click()
+        page.get_by_role("button",name="Review history",exact=True).click()
+        page.get_by_text("Remember that the signal is not conclusive.",exact=False).wait_for()
+        page.get_by_role("button",name="Edit prompt").click()
+        page.get_by_label("Edit question").fill("Explain what makes a possible biosignature.")
+        page.get_by_role("button",name="Save changes",exact=True).click()
+        assert state()["reviewPrompts"][0]["revision"]==2
+        assert state()["reviewAttempts"][0]["question"]=="What is a biosignature?"
+        page.get_by_role("button",name="Archive",exact=True).click()
+        assert state()["reviewPrompts"][0]["archived"] is True
+        assert not page.get_by_role("button",name="Start next due review").is_enabled()
+        page.get_by_role("button",name="Unarchive",exact=True).click()
+        assert state()["reviewPrompts"][0]["archived"] is False
+        page.get_by_role("button",name="Reschedule",exact=True).click()
+        new_due=page.evaluate("new Date(Date.now()+3*86400000).toLocaleDateString('en-CA',{timeZone:'Australia/Melbourne'})")
+        page.get_by_label("New review date").fill(new_due)
+        page.get_by_role("button",name="Save date",exact=True).click()
+        assert state()["reviewPrompts"][0]["dueOn"]==new_due
+        page.get_by_role("button",name="Settings",exact=True).click()
+        with page.expect_download() as d:
+            page.get_by_role("button",name="Download backup").click()
+        review_backup=json.loads(Path(d.value.path()).read_text())
+        assert review_backup["version"]==3
+        assert len(review_backup["state"]["reviewAttempts"])==2
+        restore_file={"name":"alpha2.json","mimeType":"application/json","buffer":json.dumps(review_backup).encode()}
+        page.locator('input[type=file]').set_input_files(restore_file)
+        page.get_by_role("button",name="Replace records").click()
+        assert state()==review_backup["state"]
+        page.wait_for_function("navigator.serviceWorker.controller !== null")
+        ctx.set_offline(True)
+        page.reload(wait_until="load")
+        page.locator(".tab-bar").get_by_role("button",name="Review",exact=True).click()
+        page.get_by_role("button",name="Manage prompts and history").click()
+        page.get_by_text("Explain what makes a possible biosignature.",exact=True).wait_for()
+        assert len(state()["reviewAttempts"])==2
+        print("PASS: active recall hidden-answer workflow, skip, confidence, feedback, delayed queue, revision history, archive/reschedule and offline data (mobile)")
         ctx.close()
         browser.close()
 finally:

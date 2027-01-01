@@ -31,8 +31,10 @@ import FocusPanel from "./components/FocusPanel";
 import CourseEditor from "./components/CourseEditor";
 import { startFocus, pauseFocus, resumeFocus, finishFocus } from "./focus";
 import { isPlannedRestDay } from "./weekly";
+import ReviewPanel from "./components/ReviewPanel";
+import { duePrompts, localDay } from "./review";
 
-type MainView = "today" | "week" | "subjects" | "history" | "settings";
+type MainView = "today" | "week" | "subjects" | "review" | "history" | "settings";
 
 function App() {
   const [loaded] = useState(loadState);
@@ -224,6 +226,7 @@ function App() {
           >
             Subjects
           </button>
+          <button type="button" className={`tab-button ${view === "review" ? "tab-button--active" : ""}`} onClick={()=>setView("review")}>Review</button>
           <button
             className={`tab-button ${
               view === "history" ? "tab-button--active" : ""
@@ -257,6 +260,12 @@ function App() {
               onDiscard={() => commit({...state, focus: undefined})}
               onEndBreak={() => commit({...state, breakUntil: undefined})}
             />
+            <section className="card daily-review">
+              <p className="eyebrow">REVIEW QUEUE</p>
+              <h2>{duePrompts(state,localDay(now)).length} prompts due</h2>
+              <p className="muted">A few minutes of retrieval practice can make your next study session more useful.</p>
+              <button type="button" onClick={()=>setView("review")}>Open review workspace</button>
+            </section>
             <TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} />
           </>
         )}
@@ -265,6 +274,7 @@ function App() {
           <button type="button" onClick={() => setView("today")}>Return to timer</button>
         </section>}
 
+        {view === "review" && <ReviewPanel state={state} onChange={commit} onCourses={()=>setView("subjects")} />}
         {view === "history" && (
           <RecentSessions
             sessions={state.sessions}
