@@ -1,6 +1,7 @@
 import React from "react";
 import type { Session, StudySettings, Subject } from "../types";
 import { isToday } from "../dateUtils";
+import { isPlannedRestDay } from "../weekly";
 
 interface TodaySummaryProps {
   sessions: Session[];
@@ -34,10 +35,10 @@ export function TodaySummary({
     <section className="card">
       <h2>Today</h2>
       <p className="muted">
-        Daily target: {settings.dailyTargetMinutes} min
+        {isPlannedRestDay(settings,new Date()) ? "No study required today" : `Daily target: ${settings.dailyTargetMinutes} min`}
       </p>
       {totalMinutes > 0 ? (
-        <p>Total: {totalMinutes} min today</p>
+        <p>Total: {Math.round(totalMinutes*100)/100} min today</p>
       ) : (
         <p>No study logged yet</p>
       )}
@@ -45,7 +46,7 @@ export function TodaySummary({
         {minutesBySubject.map(({ subject, minutes }) => (
           <li key={subject.id}>
             <span>{subject.name}</span>
-            <strong>{minutes} min</strong>
+            <strong>{Math.round(minutes*100)/100} min</strong>
           </li>
         ))}
       </ul>

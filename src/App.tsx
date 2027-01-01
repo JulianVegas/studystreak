@@ -9,6 +9,11 @@ import {
   deleteSession,
   getDefaultState,
   updateSession,
+  renameSubject,
+  setSubjectTerm,
+  addTopic,
+  renameTopic,
+  unarchiveSubject,
 } from "./state";
 import { Header } from "./components/Header";
 import { TodaySummary } from "./components/TodaySummary";
@@ -22,6 +27,10 @@ import RecentSessions from "./components/RecentSessions";
 import EditSessionModal from "./components/EditSessionModal";
 import SubjectsOverview from "./components/SubjectsOverview";
 import SubjectDetail from "./components/SubjectDetail";
+import FocusPanel from "./components/FocusPanel";
+import CourseEditor from "./components/CourseEditor";
+import { startFocus, pauseFocus, resumeFocus, finishFocus } from "./focus";
+import { isPlannedRestDay } from "./weekly";
 
 type MainView = "today" | "week" | "subjects" | "history" | "settings";
 
@@ -87,6 +96,7 @@ function App() {
     durationMinutes: number,
     note?: string,
     newSubjectName?: string,
+    topicId?: string,
   ) => {
     let next = state;
     if (subjectId === "new" && newSubjectName?.trim()) {
@@ -94,15 +104,19 @@ function App() {
       subjectId = next.subjects[next.subjects.length - 1].id;
     }
     if (!next.subjects.some(subject => subject.id === subjectId) || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return;
-    const startedAt = new Date();
-    const endedAt = new Date(startedAt.getTime() + durationMinutes * 60000);
-    if (!Number.isFinite(endedAt.getTime())) return;
+    // Manual logs represent completed work, not a future session.
+    const endedAt = new Date();
+    const startedAt = new Date(endedAt.getTime() - durationMinutes * 60000);
+    if (!Number.isFinite(startedAt.getTime())) return;
+    if (topicId && !next.topics?.some(t => t.id === topicId && t.subjectId === subjectId)) return;
     commit(addSession(next, {
       subjectId,
       startedAt: startedAt.toISOString(),
       endedAt: endedAt.toISOString(),
       durationMinutes,
       note,
+      topicId,
+      mode: "manual",
     }));
   };
 
@@ -124,13 +138,13 @@ function App() {
     const original = state.sessions.find((session) => session.id === sessionId);
     if (!original || !Number.isFinite(durationMinutes) || durationMinutes <= 0 ||
         !state.subjects.some(subject => subject.id === subjectId)) return;
-    const end = new Date(new Date(original.startedAt).getTime() + durationMinutes * 60000);
-    if (!Number.isFinite(end.getTime())) return;
-    const endedAt = end.toISOString();
+    // Preserve recorded wall-clock endpoints; they can include pauses.
+    const endedAt = original.endedAt;
     const normalizedNote = note?.trim() || undefined;
     commit(
       updateSession(state, sessionId, {
         subjectId,
+        topicId: original.subjectId === subjectId ? original.topicId : undefined,
         durationMinutes,
         note: normalizedNote,
         endedAt,
@@ -144,6 +158,7 @@ function App() {
   };
 
   const handleArchiveSubject = (subjectId: string) => {
+    if (state.focus?.subjectId === subjectId) return;
     commit(archiveSubject(state, subjectId));
   };
 
@@ -230,17 +245,31 @@ function App() {
         </div>
 
         {view === "today" && (
-          <TodaySummary
-            sessions={state.sessions}
-            subjects={activeSubjects}
-            settings={state.settings}
-          />
+          <>
+            {isPlannedRestDay(state.settings, now) && <section className="card rest-card"><h2>Planned rest day</h2><p>Your weekly goal is still yours to adjust. Rest is part of the plan.</p></section>}
+            <FocusPanel
+              state={state}
+              onStart={(subject, topic, mode, target, rest) => commit(startFocus(state, subject, topic, mode, target, rest, Date.now()))}
+              onPause={() => state.focus && commit({...state, focus: pauseFocus(state.focus, Date.now())})}
+              onResume={() => state.focus && commit({...state, focus: resumeFocus(state.focus, Date.now())})}
+              onFinish={takeBreak => commit(finishFocus(state, Date.now(), state.focus?.note, takeBreak))}
+              onNote={note => state.focus && commit({...state, focus: {...state.focus, note}})}
+              onDiscard={() => commit({...state, focus: undefined})}
+              onEndBreak={() => commit({...state, breakUntil: undefined})}
+            />
+            <TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} />
+          </>
         )}
+        {view !== "today" && state.focus && <section className="card active-focus-banner">
+          <p>Focus session {state.focus.runningSince ? "in progress" : "paused"}</p>
+          <button type="button" onClick={() => setView("today")}>Return to timer</button>
+        </section>}
 
         {view === "history" && (
           <RecentSessions
             sessions={state.sessions}
             subjects={allSubjects}
+            topics={state.topics ?? []}
             maxCount={50}
             onEdit={handleEditSession}
             onDelete={handleDeleteSession}
@@ -250,13 +279,36 @@ function App() {
         {view === "week" && (
           <WeekView
             sessions={state.sessions}
-            subjects={activeSubjects}
+            subjects={allSubjects}
             settings={state.settings}
           />
         )}
 
         {view === "subjects" && (
           <>
+            <CourseEditor key={effectiveSubjectId ?? "no-course"}
+              subject={activeSubjects.find(s => s.id === effectiveSubjectId) ?? null}
+              topics={state.topics ?? []}
+              onAddSubject={name => {
+                const next = addSubject(state, name);
+                commit(next);
+                setSelectedSubjectId(next.subjects[next.subjects.length - 1].id);
+              }}
+              onRenameSubject={(id, name) => commit(renameSubject(state, id, name))}
+              onTerm={(id, term) => commit(setSubjectTerm(state, id, term))}
+              onAddTopic={(id, name) => {
+                const next = addTopic(state, id, name);
+                if (next === state) return false;
+                commit(next);
+                return true;
+              }}
+              onRenameTopic={(id, name) => {
+                const next = renameTopic(state, id, name);
+                if (next === state) return false;
+                commit(next);
+                return true;
+              }}
+            />
             <div className="card">
               <SubjectsOverview
                 subjects={activeSubjects}
@@ -285,6 +337,8 @@ function App() {
               subjects={allSubjects}
               onChange={handleSettingsChange}
               onArchiveSubject={handleArchiveSubject}
+              onUnarchiveSubject={id => commit(unarchiveSubject(state,id))}
+              activeFocusSubjectId={state.focus?.subjectId}
             />
             {backup}
           </>
@@ -296,14 +350,15 @@ function App() {
         type="button"
         onClick={() => setModalOpen(true)}
       >
-        Start study session
+        Log study session
       </button>
 
       {isModalOpen && <StartSessionModal
         onClose={() => setModalOpen(false)}
         subjects={activeSubjects}
-        onSaveSession={(subjectId, duration, note, newSubjectName) => {
-          handleSaveSession(subjectId, duration, note, newSubjectName);
+        topics={state.topics ?? []}
+        onSaveSession={(subjectId, duration, note, newSubjectName, topicId) => {
+          handleSaveSession(subjectId, duration, note, newSubjectName, topicId);
           setModalOpen(false);
         }}
       />}

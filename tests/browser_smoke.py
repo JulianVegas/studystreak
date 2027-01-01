@@ -21,12 +21,12 @@ try:
         page.get_by_placeholder("e.g. Calculus").fill("Astronomy")
         page.get_by_role("button",name="Add subject").click()
         page.get_by_role("button",name="Start tracking").click()
-        page.get_by_role("button",name="Start study session").click()
+        page.get_by_role("button",name="Log study session").click()
         page.get_by_role("button",name="Save session").click()
         def state():
             return page.evaluate('JSON.parse(localStorage.getItem("studystreak_state_v1"))')
         assert len(state()["sessions"])==1
-        page.get_by_role("button",name="Start study session").click()
+        page.get_by_role("button",name="Log study session").click()
         page.get_by_role("dialog").locator("select").select_option("new")
         page.get_by_placeholder("e.g. Biology").fill("Mathematics")
         page.get_by_role("button",name="Save session").click()
@@ -81,6 +81,61 @@ try:
         page.get_by_role("button",name="Replace records").click()
         assert len(state()["sessions"])==1
         print("PASS: corrupt original preserved until confirmed restore")
+        ctx.close()
+        # Alpha: legacy storage, topic creation, persistent timer and flexible goals.
+        ctx=browser.new_context(timezone_id="Australia/Melbourne",viewport={"width":390,"height":844})
+        page=ctx.new_page()
+        page.set_default_timeout(8000)
+        legacy={"subjects":[{"id":"legacy","name":"Astronomy","createdAt":"2026-12-01T00:00:00Z"}],"sessions":[],"settings":{"dailyTargetMinutes":120,"streakThresholdMinutes":30,"darkMode":False}}
+        page.add_init_script("if (!localStorage.getItem('studystreak_state_v1')) localStorage.setItem('studystreak_state_v1', "+json.dumps(json.dumps(legacy))+");")
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.get_by_role("button",name="Subjects",exact=True).click()
+        page.get_by_placeholder("e.g. Semester 1, 2027").fill("SP1 2027")
+        page.get_by_role("button",name="Save study period").click()
+        page.get_by_placeholder("e.g. Biosignatures").fill("Biosignatures")
+        page.get_by_role("button",name="Add topic",exact=True).click()
+        assert state()["subjects"][0]["term"]=="SP1 2027"
+        topic=state()["topics"][0]["id"]
+        page.get_by_role("button",name="Today",exact=True).click()
+        page.locator(".focus-card select").nth(1).select_option(topic)
+        page.get_by_role("button",name="Start focus timer").click()
+        page.get_by_role("button",name="Pause",exact=True).click()
+        page.get_by_label("Session notes (optional)").fill("Persist this note")
+        paused=state()["focus"]
+        assert paused["runningSince"] is None
+        page.reload()
+        page.get_by_label("Session notes (optional)").wait_for()
+        assert page.get_by_label("Session notes (optional)").input_value()=="Persist this note"
+        assert state()["focus"]["elapsedMs"]==paused["elapsedMs"]
+        page.get_by_role("button",name="Resume",exact=True).click()
+        page.wait_for_timeout(1500)
+        page.get_by_role("button",name="Finish and log").click()
+        assert state()["sessions"][-1]["topicId"]==topic
+        assert state()["sessions"][-1]["note"]=="Persist this note"
+        assert "focus" not in state()
+        # Interval time is capped even after a simulated long elapsed period.
+        page.locator(".focus-card select").nth(2).select_option("interval")
+        page.get_by_label("Focus minutes").fill("1")
+        page.get_by_label("Break minutes").fill("2")
+        page.clock.install()
+        page.get_by_role("button",name="Start focus timer").click()
+        page.clock.fast_forward(70_000)
+        page.get_by_text("Focus interval finished",exact=False).wait_for()
+        page.get_by_role("button",name="Log and take a break").click()
+        assert state()["sessions"][-1]["durationMinutes"]==1
+        assert "breakUntil" in state()
+        page.get_by_role("button",name="End break").click()
+        assert "breakUntil" not in state()
+        page.get_by_role("button",name="Settings",exact=True).click()
+        page.get_by_label("Weekly study target (minutes)").fill("600")
+        page.get_by_label("Sat",exact=True).uncheck()
+        page.get_by_label("Sun",exact=True).uncheck()
+        page.get_by_role("button",name="Save",exact=True).click()
+        assert state()["settings"]["weeklyTargetMinutes"]==600
+        assert sorted(state()["settings"]["studyDays"])==[1,2,3,4,5]
+        page.get_by_role("button",name="This week",exact=True).click()
+        page.get_by_text("Weekly target: 600 min").wait_for()
+        print("PASS: legacy profile, new academic topics, paused timer reload, notes, capped interval, separate rest, flexible weekly plan (mobile viewport)")
         ctx.close()
         browser.close()
 finally:

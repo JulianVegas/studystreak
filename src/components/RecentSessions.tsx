@@ -1,10 +1,11 @@
 import React from "react";
 import { formatDistanceToNow, parseISO } from "date-fns";
-import type { Session, Subject } from "../types";
+import type { Session, Subject, Topic } from "../types";
 
 interface RecentSessionsProps {
   sessions: Session[];
   subjects: Subject[];
+  topics: Topic[];
   maxCount?: number;
   onEdit: (sessionId: string) => void;
   onDelete: (sessionId: string) => void;
@@ -13,6 +14,7 @@ interface RecentSessionsProps {
 export default function RecentSessions({
   sessions,
   subjects,
+  topics,
   maxCount = 10,
   onEdit,
   onDelete,
@@ -54,6 +56,7 @@ export default function RecentSessions({
               <li key={session.id}>
                 <div>
                   <strong>{subjectName}</strong>
+                  {session.topicId && <span className="muted"> · {topics.find(t=>t.id===session.topicId)?.name ?? "Topic"}</span>}
                   <p className="muted">
                     {session.durationMinutes} min · {relativeTime}
                   </p>

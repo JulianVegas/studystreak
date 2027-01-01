@@ -1,20 +1,24 @@
 import React, { useState } from "react";
-import type { Subject } from "../types";
+import type { Subject, Topic } from "../types";
 
 interface StartSessionModalProps {
   onClose: () => void;
   subjects: Subject[];
-  onSaveSession: (subjectId: string, durationMinutes: number, note?: string, newSubjectName?: string) => void;
+  topics: Topic[];
+  onSaveSession: (subjectId: string, durationMinutes: number, note?: string, newSubjectName?: string, topicId?: string) => void;
 }
 
 export function StartSessionModal({
   onClose,
   subjects,
+  topics,
   onSaveSession,
 }: StartSessionModalProps) {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
     () => subjects[0]?.id ?? "new",
   );
+  const [topicId, setTopicId] = useState("");
+  const availableTopics = topics.filter(t => t.subjectId === selectedSubjectId);
   const [newSubjectName, setNewSubjectName] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [note, setNote] = useState("");
@@ -23,19 +27,19 @@ export function StartSessionModal({
     event.preventDefault();
     if (!selectedSubjectId || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return;
     if (selectedSubjectId === "new" && !newSubjectName.trim()) return;
-    onSaveSession(selectedSubjectId, durationMinutes, note.trim() || undefined, newSubjectName.trim());
+    onSaveSession(selectedSubjectId, durationMinutes, note.trim() || undefined, newSubjectName.trim(), availableTopics.some(t => t.id === topicId) ? topicId : undefined);
   };
 
   return (
     <div className="modal-overlay">
       <div className="modal" role="dialog" aria-modal="true">
-        <h3>Start a study session</h3>
+        <h3>Log a completed study session</h3>
         <form onSubmit={handleSave} className="modal-form">
           <label>
             Subject
             <select
               value={selectedSubjectId}
-              onChange={(event) => setSelectedSubjectId(event.target.value)}
+              onChange={(event) => {setSelectedSubjectId(event.target.value);setTopicId("");}}
             >
               {subjects.map((subject) => (
                 <option key={subject.id} value={subject.id}>
@@ -56,6 +60,7 @@ export function StartSessionModal({
               />
             </label>
           )}
+          {availableTopics.length > 0 && <label>Topic (optional)<select value={topicId} onChange={e=>setTopicId(e.target.value)}><option value="">General study</option>{availableTopics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
           <div className="duration-control">
             <label>
               Duration (minutes)

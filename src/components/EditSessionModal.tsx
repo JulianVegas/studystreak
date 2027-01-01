@@ -55,7 +55,8 @@ export default function EditSessionModal({
             Duration (minutes)
             <input
               type="number"
-              min={1}
+              min={0.01}
+              step="any"
               value={durationMinutes}
               onChange={(event) =>
                 setDurationMinutes(Math.max(0, Number(event.target.value)))

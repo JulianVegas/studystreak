@@ -59,3 +59,15 @@ python tests/browser_smoke.py
 Set `CHROMIUM_EXECUTABLE` to use an existing compatible Chromium executable.
 The smoke test serves the production build locally, exercises the original
 study workflow, backup/restore, and offline reload; it uses synthetic data.
+
+## StudyStreak 2.0 alpha A1
+
+This first alpha adds a course/topic workspace (existing subjects remain intact), study-period labels, a persistent stopwatch and configurable focus/rest intervals, timestamped manual logs, and flexible weekly goals with planned rest days. All features remain local-first.
+
+- Today: start, pause, resume, discard or explicitly log a focus session. An interval stops counting study time at its configured limit. A break never counts as study time, and another session never starts automatically.
+- Subjects: create courses, rename them, label their study period and add/rename topics. Archived subjects remain in history and can be unarchived.
+- Settings: choose a separate weekly goal and days you expect to study. Rest days are planning context; the original calendar-day streak remains truthful.
+- Backups now use version 2, with explicit version 1 import support. The storage key is unchanged. Active timer state and its notes are backed up with the records.
+- Stopwatch time uses wall-clock time while running, even during tab closure, so pause it before stepping away. Saving requires deliberate confirmation; it is possible to correct the logged duration. Multiple independent tabs editing the same profile concurrently are not yet coordinated.
+
+The alpha is intentionally not an efficacy claim: time and topic coverage are not mastery. The next stage is the topic-linked recall/revision engine, with the [learning-science design](docs/LEARNING_SCIENCE.md) and [engagement research](docs/ENGAGEMENT_DESIGN.md) as references.

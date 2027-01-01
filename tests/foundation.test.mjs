@@ -50,7 +50,7 @@ test("reject bad backup version, duplicate IDs, missing subject and invalid sett
   const valid=populated();
   const wrap=state=>JSON.stringify({format:"StudyStreak",version:1,state});
   assert.throws(()=>parseBackup("{}"));
-  assert.throws(()=>parseBackup(JSON.stringify({format:"StudyStreak",version:2,state:valid})));
+  assert.throws(()=>parseBackup(JSON.stringify({format:"StudyStreak",version:3,state:valid})));
   assert.throws(()=>parseBackup(wrap({...valid,subjects:[]})));
   assert.throws(()=>parseBackup(wrap({...valid,sessions:[valid.sessions[0],valid.sessions[0]]})));
   assert.throws(()=>parseBackup(wrap({...valid,settings:{...valid.settings,dailyTargetMinutes:-1}})));

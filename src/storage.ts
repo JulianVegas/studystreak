@@ -1,7 +1,7 @@
 import type { AppState } from "./types";
 
 export const STORAGE_KEY = "studystreak_state_v1";
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -17,19 +17,51 @@ export function validateState(value: unknown): AppState {
   const sessionIds = new Set<string>();
   for (const subject of value.subjects) {
     if (!object(subject) || !nonempty(subject.id) || !nonempty(subject.name) || !date(subject.createdAt) ||
-      (subject.archived !== undefined && typeof subject.archived !== "boolean") || ids.has(subject.id))
+      (subject.archived !== undefined && typeof subject.archived !== "boolean") ||
+      (subject.term !== undefined && typeof subject.term !== "string") || ids.has(subject.id))
       throw new Error("Invalid or duplicate subject.");
     ids.add(subject.id);
   }
+  const topicSubjects = new Map<string, string>();
+  if (value.topics !== undefined && !Array.isArray(value.topics)) throw new Error("Invalid topic list.");
+  for (const topic of value.topics ?? []) {
+    if (!object(topic) || !nonempty(topic.id) || !nonempty(topic.subjectId) || !ids.has(topic.subjectId) ||
+        !nonempty(topic.name) || !date(topic.createdAt) || topicSubjects.has(topic.id))
+      throw new Error("Invalid topic, duplicate ID or missing subject.");
+    topicSubjects.set(topic.id, topic.subjectId);
+  }
+  const validTopic = (topicId: unknown, subjectId: string) =>
+    topicId === undefined || (typeof topicId === "string" && topicSubjects.get(topicId) === subjectId);
   for (const session of value.sessions) {
     if (!object(session) || !nonempty(session.id) || !nonempty(session.subjectId) || !ids.has(session.subjectId) ||
       !date(session.startedAt) || !date(session.endedAt) || Date.parse(session.endedAt) < Date.parse(session.startedAt) ||
-      !positive(session.durationMinutes) || (session.note !== undefined && typeof session.note !== "string") || sessionIds.has(session.id))
+      !positive(session.durationMinutes) || !validTopic(session.topicId, session.subjectId) ||
+      (session.mode !== undefined && session.mode !== "manual" && session.mode !== "stopwatch" && session.mode !== "interval") ||
+      (session.note !== undefined && typeof session.note !== "string") || sessionIds.has(session.id))
       throw new Error("Invalid session, duplicate ID or missing subject.");
     sessionIds.add(session.id);
   }
   if (!positive(value.settings.dailyTargetMinutes) || !positive(value.settings.streakThresholdMinutes) || typeof value.settings.darkMode !== "boolean")
     throw new Error("Invalid study settings.");
+  const settings = value.settings;
+  if (settings.weeklyTargetMinutes !== undefined && !positive(settings.weeklyTargetMinutes)) throw new Error("Invalid weekly target.");
+  if (settings.studyDays !== undefined && (!Array.isArray(settings.studyDays) || !settings.studyDays.length ||
+      settings.studyDays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
+      new Set(settings.studyDays).size !== settings.studyDays.length)) throw new Error("Invalid planned study days.");
+  if (value.breakUntil !== undefined && !date(value.breakUntil)) throw new Error("Invalid break timer.");
+  if (value.focus !== undefined) {
+    const f = value.focus;
+    if (!object(f) || !nonempty(f.subjectId) || !ids.has(f.subjectId) || !validTopic(f.topicId, f.subjectId) ||
+        !date(f.startedAt) || (f.runningSince !== null && (!date(f.runningSince) || Date.parse(f.runningSince) < Date.parse(f.startedAt))) ||
+        (f.note !== undefined && typeof f.note !== "string") || typeof f.elapsedMs !== "number" || !Number.isFinite(f.elapsedMs) || f.elapsedMs < 0 ||
+        (f.mode !== "stopwatch" && f.mode !== "interval")) throw new Error("Invalid focus timer.");
+    if (f.mode === "interval" && (!positive(f.targetMinutes) || !Number.isInteger(f.targetMinutes) || f.targetMinutes > 240 ||
+        !positive(f.breakMinutes) || !Number.isInteger(f.breakMinutes) || f.breakMinutes > 120 ||
+        f.elapsedMs > f.targetMinutes * 60_000)) throw new Error("Invalid focus interval.");
+    if (f.mode === "stopwatch" && (f.targetMinutes !== undefined || f.breakMinutes !== undefined))
+      throw new Error("Invalid stopwatch configuration.");
+    if (value.breakUntil !== undefined) throw new Error("Focus and break cannot run simultaneously.");
+  }
   return value as unknown as AppState;
 }
 
@@ -39,7 +71,7 @@ export function serializeBackup(state: AppState): string {
 
 export function parseBackup(raw: string): AppState {
   const value: unknown = JSON.parse(raw);
-  if (!object(value) || value.format !== "StudyStreak" || value.version !== BACKUP_VERSION)
+  if (!object(value) || value.format !== "StudyStreak" || (value.version !== 1 && value.version !== BACKUP_VERSION))
     throw new Error("Unsupported StudyStreak backup format or version.");
   return validateState(value.state);
 }

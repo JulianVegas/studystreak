@@ -50,11 +50,11 @@ export default function SubjectDetail({ subject, sessions }: SubjectDetailProps)
       </p>
       <div className="subject-detail-stats subject-detail-stats--inline">
         <div className="subject-detail-stat">
-          <div className="stat-value">{stats.thisWeek} min</div>
+          <div className="stat-value">{Math.round(stats.thisWeek*100)/100} min</div>
           <div className="stat-label">This week</div>
         </div>
         <div className="subject-detail-stat">
-          <div className="stat-value">{stats.allTime} min</div>
+          <div className="stat-value">{Math.round(stats.allTime*100)/100} min</div>
           <div className="stat-label">All time</div>
         </div>
         <div className="subject-detail-stat">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addWeeks, endOfWeek, format, startOfWeek } from "date-fns";
 import type { Session, StudySettings, Subject } from "../types";
 import { isInWeek } from "../dateUtils";
+import { weeklyTarget } from "../weekly";
 
 interface WeekViewProps {
   sessions: Session[];
@@ -54,15 +55,17 @@ export function WeekView({ sessions, subjects, settings }: WeekViewProps) {
           </button>
         </div>
       </div>
-      <p>Total: {totalMinutes} min</p>
+      <p>Total: {Math.round(totalMinutes*100)/100} min</p>
       <p className="muted">
-        Weekly target: {settings.dailyTargetMinutes * 7} min
+        Weekly target: {weeklyTarget(settings)} min
       </p>
+      <progress value={Math.min(totalMinutes, weeklyTarget(settings))} max={weeklyTarget(settings)} aria-label="Weekly goal progress" className="weekly-progress" />
+      <p className="muted">{totalMinutes >= weeklyTarget(settings) ? "Weekly goal reached." : `${Math.round((weeklyTarget(settings)-totalMinutes)*100)/100} min remaining in your flexible weekly goal.`}</p>
       <ul className="subject-list">
         {minutesBySubject.map(({ subject, minutes }) => (
           <li key={subject.id}>
             <span>{subject.name}</span>
-            <strong>{minutes} min</strong>
+            <strong>{Math.round(minutes*100)/100} min</strong>
           </li>
         ))}
       </ul>

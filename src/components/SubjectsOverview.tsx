@@ -53,8 +53,9 @@ export default function SubjectsOverview({
             onClick={() => onSelectSubject(subject.id)}
           >
             <div className="subject-row-name">{subject.name}</div>
-            <div className="subject-row-meta">This week: {stats.thisWeek} min</div>
-            <div className="subject-row-meta">All time: {stats.allTime} min</div>
+            {subject.term && <div className="subject-row-meta">{subject.term}</div>}
+            <div className="subject-row-meta">This week: {Math.round(stats.thisWeek*100)/100} min</div>
+            <div className="subject-row-meta">All time: {Math.round(stats.allTime*100)/100} min</div>
           </button>
             );
           })}

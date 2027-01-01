@@ -40,6 +40,8 @@ export function renameSubject(
 }
 
 export function deleteSubject(state: AppState, subjectId: string): AppState {
+  if (state.sessions.some(s => s.subjectId === subjectId) || state.topics?.some(t => t.subjectId === subjectId) ||
+      state.focus?.subjectId === subjectId) return state;
   return {
     ...state,
     subjects: state.subjects.filter((subject) => subject.id !== subjectId),
@@ -97,4 +99,22 @@ export function unarchiveSubject(state: AppState, subjectId: string): AppState {
       subject.id === subjectId ? { ...subject, archived: false } : subject,
     ),
   };
+}
+
+export function setSubjectTerm(state: AppState, subjectId: string, term: string): AppState {
+  return { ...state, subjects: state.subjects.map(s => s.id === subjectId ? { ...s, term: term.trim() || undefined } : s) };
+}
+
+export function addTopic(state: AppState, subjectId: string, name: string): AppState {
+  const trimmed = name.trim();
+  if (!trimmed || !state.subjects.some(s => s.id === subjectId && !s.archived) ||
+      state.topics?.some(t => t.subjectId === subjectId && t.name.toLowerCase() === trimmed.toLowerCase())) return state;
+  return { ...state, topics: [...(state.topics ?? []), { id: uuidv4(), subjectId, name: trimmed, createdAt: new Date().toISOString() }] };
+}
+
+export function renameTopic(state: AppState, topicId: string, name: string): AppState {
+  const trimmed = name.trim();
+  const topic = state.topics?.find(t => t.id === topicId);
+  if (!trimmed || !topic || state.topics?.some(t => t.id !== topicId && t.subjectId === topic.subjectId && t.name.toLowerCase() === trimmed.toLowerCase())) return state;
+  return { ...state, topics: state.topics?.map(t => t.id === topicId ? { ...t, name: trimmed } : t) };
 }

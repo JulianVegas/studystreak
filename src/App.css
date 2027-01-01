@@ -685,3 +685,16 @@ body.studystreak-dark .onboarding-subject-pill {
 body.studystreak-dark .subject-detail-session {
   border-top-color: rgba(100, 116, 139, 0.4);
 }
+
+/* Alpha: accessible, calm focus and planning controls. */
+.focus-card .eyebrow { font-size: .75rem; letter-spacing: .13em; font-weight: 700; color: #2563eb; margin: 0; }
+body.studystreak-dark .focus-card .eyebrow { color: #93c5fd; }
+.focus-clock { font-variant-numeric: tabular-nums; font-size: clamp(2rem, 9vw, 3.5rem); font-weight: 700; margin: .5rem 0; letter-spacing: -.05em; }
+.action-row { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; align-items: center; }
+.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.study-days { border: 1px solid #94a3b8; border-radius: .65rem; display: flex; flex-wrap: wrap; gap: .65rem; padding: .75rem; }
+.study-days label { display: flex; align-items: center; gap: .25rem; }
+.weekly-progress { width: 100%; accent-color: #2563eb; height: .8rem; }
+.rest-card { border-left: 4px solid #64748b; }
+.active-focus-banner { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
