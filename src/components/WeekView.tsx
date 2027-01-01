@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { addWeeks, endOfWeek, format, startOfWeek } from "date-fns";
 import type { Session, StudySettings, Subject } from "../types";
 import { isInWeek } from "../dateUtils";
@@ -11,10 +11,7 @@ interface WeekViewProps {
 
 export function WeekView({ sessions, subjects, settings }: WeekViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
-  const referenceDate = React.useMemo(
-    () => addWeeks(new Date(), weekOffset),
-    [weekOffset],
-  );
+  const referenceDate = addWeeks(new Date(), weekOffset);
 
   const weekSessions = sessions.filter((session) =>
     isInWeek(new Date(session.startedAt), referenceDate),

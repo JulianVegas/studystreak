@@ -1,19 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import type { Subject } from "../types";
 
 interface StartSessionModalProps {
-  isOpen: boolean;
   onClose: () => void;
   subjects: Subject[];
-  onCreateSubject: (name: string) => string;
-  onSaveSession: (subjectId: string, durationMinutes: number, note?: string) => void;
+  onSaveSession: (subjectId: string, durationMinutes: number, note?: string, newSubjectName?: string) => void;
 }
 
 export function StartSessionModal({
-  isOpen,
   onClose,
   subjects,
-  onCreateSubject,
   onSaveSession,
 }: StartSessionModalProps) {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
@@ -23,39 +19,11 @@ export function StartSessionModal({
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [note, setNote] = useState("");
 
-  useEffect(() => {
-    if (!isOpen) {
-      setSelectedSubjectId(subjects[0]?.id ?? "new");
-      setNewSubjectName("");
-      setDurationMinutes(30);
-      setNote("");
-    }
-  }, [isOpen, subjects]);
-
-  if (!isOpen) {
-    return null;
-  }
-
   const handleSave = (event: React.FormEvent) => {
     event.preventDefault();
-    let subjectId = selectedSubjectId;
-
-    if (subjectId === "new") {
-      const name = newSubjectName.trim();
-      if (!name) {
-        return;
-      }
-      subjectId = onCreateSubject(name);
-      setSelectedSubjectId(subjectId);
-      setNewSubjectName("");
-    }
-
-    if (!subjectId || durationMinutes <= 0) {
-      return;
-    }
-
-    onSaveSession(subjectId, durationMinutes, note.trim() || undefined);
-    onClose();
+    if (!selectedSubjectId || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return;
+    if (selectedSubjectId === "new" && !newSubjectName.trim()) return;
+    onSaveSession(selectedSubjectId, durationMinutes, note.trim() || undefined, newSubjectName.trim());
   };
 
   return (

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
-import type { AppState, Session, StudySettings } from "./types";
+import type { AppState, StudySettings } from "./types";
 import { loadState, saveState } from "./storage";
 import {
   addSession,
@@ -14,7 +14,8 @@ import { Header } from "./components/Header";
 import { TodaySummary } from "./components/TodaySummary";
 import { WeekView } from "./components/WeekView";
 import { StartSessionModal } from "./components/StartSessionModal";
-import { isSameDay } from "./dateUtils";
+import { getStreaks } from "./streaks";
+import DataBackup from "./components/DataBackup";
 import Onboarding from "./components/Onboarding";
 import Settings from "./components/Settings";
 import RecentSessions from "./components/RecentSessions";
@@ -25,17 +26,51 @@ import SubjectDetail from "./components/SubjectDetail";
 type MainView = "today" | "week" | "subjects" | "history" | "settings";
 
 function App() {
-  const [state, setState] = useState<AppState>(
-    () => loadState() ?? getDefaultState(),
-  );
+  const [loaded] = useState(loadState);
+  const [state, setState] = useState<AppState>(() => loaded.state ?? getDefaultState());
+  const [storageBlocked, setStorageBlocked] = useState(loaded.error !== null);
+  const [storageError, setStorageError] = useState(loaded.error);
+  const [now, setNow] = useState(() => new Date());
+  const commit = (next: AppState) => {
+    setState(next);
+    setNow(new Date());
+    if (storageBlocked) return;
+    try {
+      saveState(next);
+      setStorageError(null);
+    } catch {
+      setStorageError("Could not save on this device. Download a backup before leaving.");
+    }
+  };
+  const restore = (next: AppState) => {
+    try {
+      saveState(next);
+      setState(next);
+      setStorageBlocked(false);
+      setStorageError(null);
+      setView("today");
+      setSelectedSubjectId(null);
+      setEditingSessionId(null);
+      setModalOpen(false);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const [view, setView] = useState<MainView>("today");
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
 
   useEffect(() => {
-    saveState(state);
-  }, [state]);
+    const sync = () => setNow(new Date());
+    const timer = window.setInterval(sync, 60_000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
 
   useEffect(() => {
     if (state.settings.darkMode) {
@@ -45,46 +80,34 @@ function App() {
     }
   }, [state.settings.darkMode]);
 
-  const currentStreak = useMemo(
-    () => getCurrentStreak(state.sessions, state.settings.streakThresholdMinutes),
-    [state.sessions, state.settings.streakThresholdMinutes],
-  );
-
-  const longestStreak = useMemo(
-    () => getLongestStreak(state.sessions, state.settings.streakThresholdMinutes),
-    [state.sessions, state.settings.streakThresholdMinutes],
-  );
-
-  const handleCreateSubject = (name: string): string => {
-    let newId = "";
-    setState((prev) => {
-      const updated = addSubject(prev, name);
-      newId = updated.subjects[updated.subjects.length - 1]?.id ?? "";
-      return updated;
-    });
-    return newId;
-  };
+  const { current: currentStreak, longest: longestStreak } = getStreaks(state.sessions, state.settings.streakThresholdMinutes, now);
 
   const handleSaveSession = (
     subjectId: string,
     durationMinutes: number,
     note?: string,
+    newSubjectName?: string,
   ) => {
+    let next = state;
+    if (subjectId === "new" && newSubjectName?.trim()) {
+      next = addSubject(next, newSubjectName.trim());
+      subjectId = next.subjects[next.subjects.length - 1].id;
+    }
+    if (!next.subjects.some(subject => subject.id === subjectId) || !Number.isFinite(durationMinutes) || durationMinutes <= 0) return;
     const startedAt = new Date();
     const endedAt = new Date(startedAt.getTime() + durationMinutes * 60000);
-    setState((prev) =>
-      addSession(prev, {
-        subjectId,
-        startedAt: startedAt.toISOString(),
-        endedAt: endedAt.toISOString(),
-        durationMinutes,
-        note,
-      }),
-    );
+    if (!Number.isFinite(endedAt.getTime())) return;
+    commit(addSession(next, {
+      subjectId,
+      startedAt: startedAt.toISOString(),
+      endedAt: endedAt.toISOString(),
+      durationMinutes,
+      note,
+    }));
   };
 
   const handleDeleteSession = (sessionId: string) => {
-    setState((prev) => deleteSession(prev, sessionId));
+    commit(deleteSession(state, sessionId));
     setEditingSessionId((current) => (current === sessionId ? null : current));
   };
 
@@ -99,16 +122,14 @@ function App() {
     note?: string,
   ) => {
     const original = state.sessions.find((session) => session.id === sessionId);
-    if (!original) {
-      return;
-    }
-    const startedAt = original.startedAt;
-    const endedAt = new Date(
-      new Date(startedAt).getTime() + durationMinutes * 60000,
-    ).toISOString();
+    if (!original || !Number.isFinite(durationMinutes) || durationMinutes <= 0 ||
+        !state.subjects.some(subject => subject.id === subjectId)) return;
+    const end = new Date(new Date(original.startedAt).getTime() + durationMinutes * 60000);
+    if (!Number.isFinite(end.getTime())) return;
+    const endedAt = end.toISOString();
     const normalizedNote = note?.trim() || undefined;
-    setState((prev) =>
-      updateSession(prev, sessionId, {
+    commit(
+      updateSession(state, sessionId, {
         subjectId,
         durationMinutes,
         note: normalizedNote,
@@ -119,58 +140,40 @@ function App() {
   };
 
   const handleSettingsChange = (newSettings: StudySettings) => {
-    setState((prev) => ({
-      ...prev,
-      settings: newSettings,
-    }));
+    commit({ ...state, settings: newSettings });
   };
 
   const handleArchiveSubject = (subjectId: string) => {
-    setState((prev) => archiveSubject(prev, subjectId));
+    commit(archiveSubject(state, subjectId));
   };
 
 
   const activeSubjects = state.subjects.filter((subject) => !subject.archived);
   const allSubjects = state.subjects;
 
-  useEffect(() => {
-    if (view !== "subjects") {
-      return;
-    }
-    if (activeSubjects.length === 0) {
-      if (selectedSubjectId !== null) {
-        setSelectedSubjectId(null);
-      }
-      return;
-    }
-    if (!selectedSubjectId || !activeSubjects.some((s) => s.id === selectedSubjectId)) {
-      setSelectedSubjectId(activeSubjects[0].id);
-    }
-  }, [view, activeSubjects, selectedSubjectId]);
+  const effectiveSubjectId = activeSubjects.some(subject => subject.id === selectedSubjectId)
+    ? selectedSubjectId : activeSubjects[0]?.id ?? null;
+  const warning = storageError ? <p className="card" role="alert">{storageError}</p> : null;
+  const backup = <DataBackup state={state} original={loaded.raw} onRestore={restore} />;
   const isOnboarded = state.subjects.length > 0;
 
   if (!isOnboarded) {
     return (
       <div className="app-shell">
+        {warning}
         <Onboarding
           onComplete={(initialSubjects, dailyTargetMinutes) => {
-            setState((prev) => {
-              let nextState = prev;
-              initialSubjects.forEach((subjectName) => {
-                if (subjectName.trim()) {
-                  nextState = addSubject(nextState, subjectName.trim());
-                }
-              });
-              return {
-                ...nextState,
-                settings: {
-                  ...nextState.settings,
-                  dailyTargetMinutes,
-                },
-              };
+            let nextState = state;
+            initialSubjects.forEach((subjectName) => {
+              if (subjectName.trim()) nextState = addSubject(nextState, subjectName.trim());
+            });
+            commit({
+              ...nextState,
+              settings: { ...nextState.settings, dailyTargetMinutes },
             });
           }}
         />
+        {backup}
       </div>
     );
   }
@@ -181,6 +184,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      {warning}
       <Header currentStreak={currentStreak} longestStreak={longestStreak} />
       <div className="content-column">
         <div className="tab-bar">
@@ -257,15 +261,15 @@ function App() {
               <SubjectsOverview
                 subjects={activeSubjects}
                 sessions={state.sessions}
-                selectedSubjectId={selectedSubjectId}
+                selectedSubjectId={effectiveSubjectId}
                 onSelectSubject={setSelectedSubjectId}
               />
             </div>
             <div className="card">
               <SubjectDetail
                 subject={
-                  selectedSubjectId
-                    ? activeSubjects.find((s) => s.id === selectedSubjectId) ?? null
+                  effectiveSubjectId
+                    ? activeSubjects.find((s) => s.id === effectiveSubjectId) ?? null
                     : null
                 }
                 sessions={state.sessions}
@@ -275,12 +279,15 @@ function App() {
         )}
 
         {view === "settings" && (
-          <Settings
-            settings={state.settings}
-            subjects={allSubjects}
-            onChange={handleSettingsChange}
-            onArchiveSubject={handleArchiveSubject}
-          />
+          <>
+            <Settings
+              settings={state.settings}
+              subjects={allSubjects}
+              onChange={handleSettingsChange}
+              onArchiveSubject={handleArchiveSubject}
+            />
+            {backup}
+          </>
         )}
       </div>
 
@@ -292,119 +299,23 @@ function App() {
         Start study session
       </button>
 
-      <StartSessionModal
-        isOpen={isModalOpen}
+      {isModalOpen && <StartSessionModal
         onClose={() => setModalOpen(false)}
         subjects={activeSubjects}
-        onCreateSubject={handleCreateSubject}
-        onSaveSession={(subjectId, duration, note) => {
-          handleSaveSession(subjectId, duration, note);
+        onSaveSession={(subjectId, duration, note, newSubjectName) => {
+          handleSaveSession(subjectId, duration, note, newSubjectName);
           setModalOpen(false);
         }}
-      />
-      <EditSessionModal
-        isOpen={Boolean(editingSession)}
+      />}
+      {editingSession && <EditSessionModal
+        key={editingSession.id}
         session={editingSession}
         subjects={allSubjects}
         onClose={() => setEditingSessionId(null)}
         onSave={handleSaveEditedSession}
-      />
+      />}
     </div>
   );
 }
 
 export default App;
-
-function getDailyMinutesForDate(sessions: Session[], date: Date): number {
-  return sessions.reduce((sum, session) => {
-    const sessionDate = new Date(session.startedAt);
-    if (isSameDay(sessionDate, date)) {
-      return sum + session.durationMinutes;
-    }
-    return sum;
-  }, 0);
-}
-
-function getCurrentStreak(
-  sessions: Session[],
-  thresholdMinutes: StudySettings["streakThresholdMinutes"],
-): number {
-  if (sessions.length === 0) {
-    return 0;
-  }
-
-  const sortedDates = [...sessions]
-    .map((session) => new Date(session.startedAt))
-    .sort((a, b) => a.getTime() - b.getTime());
-
-  const earliestDay = sortedDates[0];
-  earliestDay.setHours(0, 0, 0, 0);
-
-  const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0);
-
-  let streak = 0;
-
-  while (cursor >= earliestDay) {
-    const minutes = getDailyMinutesForDate(sessions, cursor);
-    if (minutes >= thresholdMinutes) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
-
-  return streak;
-}
-
-function getLongestStreak(
-  sessions: Session[],
-  thresholdMinutes: StudySettings["streakThresholdMinutes"],
-): number {
-  if (sessions.length === 0) {
-    return 0;
-  }
-
-  const totals = sessions.reduce<Map<string, number>>((acc, session) => {
-    const dayKey = toDayKey(new Date(session.startedAt));
-    acc.set(dayKey, (acc.get(dayKey) ?? 0) + session.durationMinutes);
-    return acc;
-  }, new Map());
-
-  const dayKeys = Array.from(totals.keys()).sort();
-  if (dayKeys.length === 0) {
-    return 0;
-  }
-
-  let current = 0;
-  let longest = 0;
-
-  const cursor = parseDayKey(dayKeys[0]);
-  const lastDay = parseDayKey(dayKeys[dayKeys.length - 1]);
-
-  while (cursor <= lastDay) {
-    const key = toDayKey(cursor);
-    if ((totals.get(key) ?? 0) >= thresholdMinutes) {
-      current += 1;
-      longest = Math.max(longest, current);
-    } else {
-      current = 0;
-    }
-    cursor.setDate(cursor.getDate() + 1);
-  }
-
-  return longest;
-}
-
-function toDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function parseDayKey(key: string): Date {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, (month ?? 1) - 1, day ?? 1);
-}

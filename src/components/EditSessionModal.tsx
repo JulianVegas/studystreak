@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import type { Session, Subject } from "../types";
 
 interface EditSessionModalProps {
-  isOpen: boolean;
-  session: Session | null;
+  session: Session;
   subjects: Subject[];
   onClose: () => void;
   onSave: (
@@ -15,27 +14,14 @@ interface EditSessionModalProps {
 }
 
 export default function EditSessionModal({
-  isOpen,
   session,
   subjects,
   onClose,
   onSave,
 }: EditSessionModalProps) {
-  const [selectedSubjectId, setSelectedSubjectId] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(0);
-  const [note, setNote] = useState("");
-
-  useEffect(() => {
-    if (session) {
-      setSelectedSubjectId(session.subjectId);
-      setDurationMinutes(session.durationMinutes);
-      setNote(session.note ?? "");
-    }
-  }, [session]);
-
-  if (!isOpen || !session) {
-    return null;
-  }
+  const [selectedSubjectId, setSelectedSubjectId] = useState(session.subjectId);
+  const [durationMinutes, setDurationMinutes] = useState(session.durationMinutes);
+  const [note, setNote] = useState(session.note ?? "");
 
   const handleSave = (event: React.FormEvent) => {
     event.preventDefault();
