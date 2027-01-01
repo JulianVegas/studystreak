@@ -64,7 +64,7 @@ export default function FocusPanel({ state, onStart, onPause, onResume, onFinish
   }
   const valid = !!subject && (mode === "stopwatch" || Number.isInteger(target) && target >= 1 && target <= 240 && Number.isInteger(rest) && rest >= 1 && rest <= 120);
   return <section className="card focus-card">
-    <p className="eyebrow">START FOCUS</p><h2>What are you working on?</h2>
+    <div className="focus-heading"><div><p className="eyebrow">FOCUS SESSION</p><h2>What are you working on?</h2></div><div className="timer-glyph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="26" r="15" stroke="currentColor" strokeWidth="2"/><path d="M24 17v9l6 4M20 6h8M24 6v5M34 12l4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div></div>
     {!active.length ? <p className="muted">Add or unarchive a subject to begin.</p> :
       <form className="settings-form" onSubmit={e => {e.preventDefault(); if (valid) onStart(subject,topic || undefined,mode,target,rest);}}>
         <label className="stacked">Focus subject<select value={subject} onChange={e => {setPreferred(e.target.value);setTopicChoice("");}}>{active.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>

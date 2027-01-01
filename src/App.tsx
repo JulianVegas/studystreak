@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import "./App.css";
+import "./Studio.css";
 import type { AppState, StudySettings } from "./types";
 import { loadState, STORAGE_KEY } from "./storage";
 import { browserProfileWriter, type WriteResult } from "./profileWriter";
@@ -213,7 +214,7 @@ function App() {
 
   if (!isOnboarded) {
     return (
-      <div className="app-shell">
+      <div className="app-shell setup-shell">
         {warning}
         <Onboarding
           onComplete={(initialSubjects, dailyTargetMinutes) => {
@@ -227,7 +228,7 @@ function App() {
             });
           }}
         />
-        {backup}
+        <details className="setup-restore" open={!!storageError || undefined}><summary>Already have a StudyStreak backup?</summary>{backup}</details>
       </div>
     );
   }
@@ -240,11 +241,11 @@ function App() {
     <div className="app-shell workspace-shell">
       <a className="skip-link" href="#main-content">Skip to workspace</a>
       {warning}
-      {saveStatus}
-      <Header onLog={()=>setModalOpen(true)} />
+      <div className="workspace-top"><Header onLog={()=>setModalOpen(true)} />{saveStatus}</div>
       <div className="workspace-layout" inert={restoringUi}>
       <WorkspaceNav view={view} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
       <main className="content-column workspace-content" id="main-content" tabIndex={-1} ref={mainRef} aria-label={view+" workspace"}>
+        <div className="page-heading"><div><p className="eyebrow">STUDY WORKSPACE / {view === "today" ? "OVERVIEW" : view.toUpperCase()}</p><h2>{{today:"Today",week:"Weekly activity",subjects:"Your subjects",review:"Review",planner:"Planner",knowledge:"Knowledge",history:"Study history",settings:"Preferences"}[view]}</h2></div><p className="page-date">{now.toLocaleDateString(undefined,{weekday:"short",month:"long",day:"numeric"})}</p></div>
         {view === "today" && (
           <div className="today-layout">
             <DailyBrief state={state} now={now} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
@@ -293,6 +294,18 @@ function App() {
 
         {view === "subjects" && (
           <>
+            <div className="subject-workspace">
+            <div className="subject-index">
+            <div className="card">
+              <SubjectsOverview
+                subjects={activeSubjects}
+                sessions={state.sessions}
+                selectedSubjectId={effectiveSubjectId}
+                onSelectSubject={setSelectedSubjectId}
+              />
+            </div>
+            </div>
+            <div className="subject-editor">
             <CourseEditor key={effectiveSubjectId ?? "no-course"}
               subject={activeSubjects.find(s => s.id === effectiveSubjectId) ?? null}
               topics={state.topics ?? []}
@@ -317,14 +330,6 @@ function App() {
               }}
             />
             <div className="card">
-              <SubjectsOverview
-                subjects={activeSubjects}
-                sessions={state.sessions}
-                selectedSubjectId={effectiveSubjectId}
-                onSelectSubject={setSelectedSubjectId}
-              />
-            </div>
-            <div className="card">
               <SubjectDetail
                 subject={
                   effectiveSubjectId
@@ -333,7 +338,7 @@ function App() {
                 }
                 sessions={state.sessions}
               />
-            </div>
+            </div></div></div>
           </>
         )}
 

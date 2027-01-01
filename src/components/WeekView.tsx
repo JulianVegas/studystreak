@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addWeeks, endOfWeek, format, startOfWeek } from "date-fns";
+import { addDays, addWeeks, endOfWeek, format, startOfWeek, isSameDay } from "date-fns";
 import type { Session, StudySettings, Subject } from "../types";
 import { sessionsInWeek } from "../dashboard";
 import { weeklyTarget } from "../weekly";
@@ -32,8 +32,10 @@ export function WeekView({ sessions, subjects, settings, now }: WeekViewProps) {
   const weekStart = startOfWeek(referenceDate, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(referenceDate, { weekStartsOn: 1 });
 
+  const days=Array.from({length:7},(_,i)=>{const date=addDays(weekStart,i);return {date,minutes:weekSessions.filter(s=>isSameDay(new Date(s.endedAt),date)).reduce((sum,s)=>sum+s.durationMinutes,0)};});
+  const chartMax=Math.max(1,settings.dailyTargetMinutes,...days.map(d=>d.minutes));
   return (
-    <section className="card">
+    <section className="card week-studio">
       <div className="week-view-header">
         <div>
           <h2>This week</h2>
@@ -54,13 +56,16 @@ export function WeekView({ sessions, subjects, settings, now }: WeekViewProps) {
           </button>
         </div>
       </div>
-      <p>Total: {Math.round(totalMinutes*100)/100} min</p>
+      <div className="week-total"><span>Total</span><strong>{Math.round(totalMinutes*100)/100}<small> min</small></strong></div>
       <p className="muted">
         Weekly target: {weeklyTarget(settings)} min
       </p>
       <progress value={Math.min(totalMinutes, weeklyTarget(settings))} max={weeklyTarget(settings)} aria-label="Weekly goal progress" className="weekly-progress" />
       <p className="muted">{totalMinutes >= weeklyTarget(settings) ? "Weekly goal reached." : `${Math.round((weeklyTarget(settings)-totalMinutes)*100)/100} min remaining in your flexible weekly goal.`}</p>
-      <ul className="subject-list">
+      <h3>Daily study</h3>
+      <div className="week-chart" role="img" aria-label={days.map(d=>format(d.date,"EEE")+": "+Math.round(d.minutes*100)/100+" minutes").join("; ")}>{days.map(d=><div className="week-chart-day" key={d.date.toISOString()}><span className="week-chart-value">{Math.round(d.minutes*100)/100}m</span><div className="week-chart-track"><span style={{height:(d.minutes/chartMax*100)+"%"}} className="week-chart-fill"/></div><span>{format(d.date,"EEE")}</span><small>{format(d.date,"d")}</small></div>)}</div>
+      <h3>By subject</h3>
+      <ul className="subject-list week-subjects">
         {minutesBySubject.map(({ subject, minutes }) => (
           <li key={subject.id}>
             <span>{subject.name}</span>

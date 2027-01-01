@@ -55,9 +55,9 @@ export default function KnowledgePanel({state,now,onCourses,onPractice}:{state:A
       <p className="muted">Time is all logged study, including archived subjects. Recall counts include only current active prompt revisions within this period. They measure different things.</p>
       <div className="review-stat-grid"><div><strong>{fmt(snapshot.studyMinutes)}</strong><span>Study minutes</span></div><div><strong>{attempts}</strong><span>Recall attempts</span></div><div><strong>{snapshot.ratings.recalled}/{attempts}</strong><span>Self-rated accurate</span></div></div>
       <p className="muted">{fmt(snapshot.unassignedMinutes)} minutes have no topic assigned.</p>
-      <div className="knowledge-chart" role="img" aria-label={`Daily logged study minutes from ${snapshot.start} to ${snapshot.today}`}>
+      {snapshot.studyMinutes===0?<div className="chart-empty"><span aria-hidden="true">▥</span><strong>Your activity will appear here</strong><small>Log a study session to start your chart.</small></div>:<div className="knowledge-chart" role="img" aria-label={`Daily logged study minutes from ${snapshot.start} to ${snapshot.today}`}>
         {snapshot.days.map(d=><div className="knowledge-chart-col" key={d.date} title={`${d.date}: ${fmt(d.minutes)} min`}><span style={{height:`${d.minutes/max*100}%`}} className="knowledge-chart-bar"/></div>)}
-      </div>
+      </div>}
       <div className="knowledge-axis"><span>{shortDate(snapshot.start)}</span><span>{shortDate(snapshot.today)}</span></div>
       <details><summary>Daily activity details</summary><div className="knowledge-table-wrap"><table className="knowledge-table"><thead><tr><th>Date</th><th>Minutes</th><th>Accurate*</th><th>Partial*</th><th>Unable*</th></tr></thead><tbody>{snapshot.days.map(d=><tr key={d.date}><th scope="row">{shortDate(d.date)}</th><td>{fmt(d.minutes)}</td><td>{d.ratings.recalled}</td><td>{d.ratings.partial}</td><td>{d.ratings.again}</td></tr>)}</tbody></table></div><small>*Self-rated, not graded.</small></details>
     </section>

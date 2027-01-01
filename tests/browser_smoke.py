@@ -317,8 +317,7 @@ try:
         print("PASS: knowledge map current revisions, 30-day chart/details, due/gap filters, topic practice, direct prompt editor and offline persistence")
         page.get_by_role("button",name="Today",exact=True).click()
         page.locator(".daily-brief").wait_for()
-        assert page.locator(".brief-metric-action").first.evaluate("el=>getComputedStyle(el).color")=="rgb(255, 255, 255)"
-        assert page.locator(".brief-metric-action").first.evaluate("el=>getComputedStyle(el).backgroundColor").startswith("rgba(255, 255, 255, 0.07")
+        assert page.locator(".brief-metric-action").first.evaluate("""el=>{const c=getComputedStyle(el);const lum=v=>{const rgb=v.match(/\d+/g).slice(0,3).map(n=>{const s=Number(n)/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};const a=lum(c.color),b=lum(c.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5}""")
         assert page.evaluate("getComputedStyle(document.querySelector('.workspace-log')).position")=="static"
         page.screenshot(path="/tmp/studystreak-workspace-mobile.png",full_page=True)
         page.get_by_role("button",name="Planner",exact=True).click()
