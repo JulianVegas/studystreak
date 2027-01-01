@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ModalFrame from "./ModalFrame";
 import type { Session, Subject } from "../types";
 
 interface EditSessionModalProps {
@@ -33,9 +34,7 @@ export default function EditSessionModal({
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal" role="dialog" aria-modal="true">
-        <h3>Edit session</h3>
+    <ModalFrame title="Edit session" onClose={onClose}>
         <form className="modal-form" onSubmit={handleSave}>
           <label className="stacked">
             Subject
@@ -81,7 +80,6 @@ export default function EditSessionModal({
             <button type="submit">Save changes</button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }

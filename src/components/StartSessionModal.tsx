@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ModalFrame from "./ModalFrame";
 import type { Subject, Topic } from "../types";
 
 interface StartSessionModalProps {
@@ -31,9 +32,7 @@ export function StartSessionModal({
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal" role="dialog" aria-modal="true">
-        <h3>Log a completed study session</h3>
+    <ModalFrame title="Log a completed study session" onClose={onClose}>
         <form onSubmit={handleSave} className="modal-form">
           <label>
             Subject
@@ -103,7 +102,6 @@ export function StartSessionModal({
             <button type="submit">Save session</button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }

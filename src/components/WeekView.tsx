@@ -1,22 +1,21 @@
 import { useState } from "react";
 import { addWeeks, endOfWeek, format, startOfWeek } from "date-fns";
 import type { Session, StudySettings, Subject } from "../types";
-import { isInWeek } from "../dateUtils";
+import { sessionsInWeek } from "../dashboard";
 import { weeklyTarget } from "../weekly";
 
 interface WeekViewProps {
   sessions: Session[];
   subjects: Subject[];
   settings: StudySettings;
+  now:Date;
 }
 
-export function WeekView({ sessions, subjects, settings }: WeekViewProps) {
+export function WeekView({ sessions, subjects, settings, now }: WeekViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
-  const referenceDate = addWeeks(new Date(), weekOffset);
+  const referenceDate = addWeeks(now, weekOffset);
 
-  const weekSessions = sessions.filter((session) =>
-    isInWeek(new Date(session.startedAt), referenceDate),
-  );
+  const weekSessions = sessionsInWeek(sessions,referenceDate,now);
 
   const totalMinutes = weekSessions.reduce(
     (sum, session) => sum + session.durationMinutes,

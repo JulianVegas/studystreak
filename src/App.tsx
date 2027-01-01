@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import "./App.css";
 import type { AppState, StudySettings } from "./types";
 import { loadState, saveState } from "./storage";
@@ -30,14 +30,12 @@ import SubjectDetail from "./components/SubjectDetail";
 import FocusPanel from "./components/FocusPanel";
 import CourseEditor from "./components/CourseEditor";
 import { startFocus, pauseFocus, resumeFocus, finishFocus } from "./focus";
-import { isPlannedRestDay } from "./weekly";
 import ReviewPanel from "./components/ReviewPanel";
 import PlannerPanel from "./components/PlannerPanel";
 import KnowledgePanel from "./components/KnowledgePanel";
-import { planWeek } from "./planner";
-import { duePrompts, localDay } from "./review";
+import WorkspaceNav, { type MainView } from "./components/WorkspaceNav";
+import DailyBrief from "./components/DailyBrief";
 
-type MainView = "today" | "week" | "subjects" | "review" | "planner" | "knowledge" | "history" | "settings";
 
 function App() {
   const [loaded] = useState(loadState);
@@ -72,6 +70,9 @@ function App() {
     }
   };
   const [view, setView] = useState<MainView>("today");
+  const mainRef=useRef<HTMLElement>(null);
+  const lastView=useRef(view);
+  useEffect(()=>{if(lastView.current!==view){lastView.current=view;mainRef.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[view]);
   const [reviewTopicId,setReviewTopicId]=useState<string|undefined>();
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -169,7 +170,6 @@ function App() {
   };
 
 
-  const plan = planWeek(state, now);
   const activeSubjects = state.subjects.filter((subject) => !subject.archived);
   const allSubjects = state.subjects;
 
@@ -205,58 +205,17 @@ function App() {
     : null;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell workspace-shell">
+      <a className="skip-link" href="#main-content">Skip to workspace</a>
       {warning}
-      <Header currentStreak={currentStreak} longestStreak={longestStreak} />
-      <div className="content-column">
-        <div className="tab-bar">
-          <button
-            className={`tab-button ${view === "today" ? "tab-button--active" : ""}`}
-            onClick={() => setView("today")}
-            type="button"
-          >
-            Today
-          </button>
-          <button
-            className={`tab-button ${view === "week" ? "tab-button--active" : ""}`}
-            onClick={() => setView("week")}
-            type="button"
-          >
-            This week
-          </button>
-          <button
-            className={`tab-button ${view === "subjects" ? "tab-button--active" : ""}`}
-            onClick={() => setView("subjects")}
-            type="button"
-          >
-            Subjects
-          </button>
-          <button type="button" className={`tab-button ${view === "review" ? "tab-button--active" : ""}`} onClick={()=>{setReviewTopicId(undefined);setView("review");}}>Review</button>
-          <button type="button" className={`tab-button ${view === "knowledge" ? "tab-button--active" : ""}`} onClick={()=>setView("knowledge")}>Knowledge</button>
-          <button type="button" className={`tab-button ${view === "planner" ? "tab-button--active" : ""}`} onClick={()=>setView("planner")}>Planner</button>
-          <button
-            className={`tab-button ${
-              view === "history" ? "tab-button--active" : ""
-            }`}
-            onClick={() => setView("history")}
-            type="button"
-          >
-            History
-          </button>
-          <button
-            className={`tab-button ${
-              view === "settings" ? "tab-button--active" : ""
-            }`}
-            onClick={() => setView("settings")}
-            type="button"
-          >
-            Settings
-          </button>
-        </div>
-
+      <Header onLog={()=>setModalOpen(true)} />
+      <div className="workspace-layout">
+      <WorkspaceNav view={view} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
+      <main className="content-column workspace-content" id="main-content" tabIndex={-1} ref={mainRef} aria-label={view+" workspace"}>
         {view === "today" && (
-          <>
-            {isPlannedRestDay(state.settings, now) && <section className="card rest-card"><h2>Planned rest day</h2><p>Your weekly goal is still yours to adjust. Rest is part of the plan.</p></section>}
+          <div className="today-layout">
+            <DailyBrief state={state} now={now} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
+            <div className="today-focus">
             <FocusPanel
               state={state}
               onStart={(subject, topic, mode, target, rest) => commit(startFocus(state, subject, topic, mode, target, rest, Date.now()))}
@@ -267,15 +226,9 @@ function App() {
               onDiscard={() => commit({...state, focus: undefined})}
               onEndBreak={() => commit({...state, breakUntil: undefined})}
             />
-            <section className="card daily-review">
-              <p className="eyebrow">REVIEW QUEUE</p>
-              <h2>{duePrompts(state,localDay(now)).length} prompts due</h2>
-              <p className="muted">A few minutes of retrieval practice can make your next study session more useful.</p>
-              <button type="button" onClick={()=>{setReviewTopicId(undefined);setView("review");}}>Open review workspace</button>
-            </section>
-            <section className="card planner-overview"><p className="eyebrow">ACADEMIC PLANNER</p><h2>{plan.upcoming.length} assessments due in 7 days</h2>{plan.overdue.length>0&&<p>{plan.overdue.length} past deadline</p>}<button type="button" onClick={()=>setView("planner")}>Open academic planner</button></section>
-            <TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} />
-          </>
+            </div>
+            <div className="today-side"><TodaySummary sessions={state.sessions} subjects={allSubjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak} /></div>
+          </div>
         )}
         {view !== "today" && state.focus && <section className="card active-focus-banner">
           <p>Focus session {state.focus.runningSince ? "in progress" : "paused"}</p>
@@ -301,6 +254,7 @@ function App() {
             sessions={state.sessions}
             subjects={allSubjects}
             settings={state.settings}
+            now={now}
           />
         )}
 
@@ -363,16 +317,8 @@ function App() {
             {backup}
           </>
         )}
+      </main>
       </div>
-
-      <button
-        className="primary-button"
-        type="button"
-        onClick={() => setModalOpen(true)}
-      >
-        Log study session
-      </button>
-
       {isModalOpen && <StartSessionModal
         onClose={() => setModalOpen(false)}
         subjects={activeSubjects}

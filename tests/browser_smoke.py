@@ -22,6 +22,19 @@ try:
         page.get_by_placeholder("e.g. Calculus").fill("Astronomy")
         page.get_by_role("button",name="Add subject").click()
         page.get_by_role("button",name="Start tracking").click()
+        page.get_by_role("navigation",name="Study workspace").wait_for()
+        assert page.get_by_role("button",name="Today",exact=True).get_attribute("aria-current")=="page"
+        page.get_by_role("button",name="Log study session").click()
+        dialog=page.get_by_role("dialog",name="Log a completed study session")
+        dialog.wait_for()
+        assert page.evaluate("document.activeElement.getAttribute('role')")=="dialog"
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate("document.activeElement.textContent").strip()=="Save session"
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.activeElement.tagName")=="SELECT"
+        page.keyboard.press("Escape")
+        assert not dialog.is_visible()
+        assert page.evaluate("document.activeElement.textContent").strip().endswith("Log study session")
         page.get_by_role("button",name="Log study session").click()
         page.get_by_role("button",name="Save session").click()
         def state():
@@ -284,6 +297,17 @@ try:
         tracked.get_by_text("Latest recalls self-rated accurate",exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         print("PASS: knowledge map current revisions, 30-day chart/details, due/gap filters, topic practice, direct prompt editor and offline persistence")
+        page.get_by_role("button",name="Today",exact=True).click()
+        page.locator(".daily-brief").wait_for()
+        assert page.locator(".brief-metric-action").first.evaluate("el=>getComputedStyle(el).color")=="rgb(255, 255, 255)"
+        assert page.locator(".brief-metric-action").first.evaluate("el=>getComputedStyle(el).backgroundColor").startswith("rgba(255, 255, 255, 0.07")
+        assert page.evaluate("getComputedStyle(document.querySelector('.workspace-log')).position")=="static"
+        page.screenshot(path="/tmp/studystreak-workspace-mobile.png",full_page=True)
+        page.get_by_role("button",name="Planner",exact=True).click()
+        assert page.get_by_role("button",name="Planner",exact=True).get_attribute("aria-current")=="page"
+        assert page.evaluate("document.activeElement.id")=="main-content"
+        page.get_by_role("button",name="Today",exact=True).click()
+        print("PASS: dashboard, mobile navigation, non-obstructing action and focus management")
         desktop_profile=state()
         desktop_time=page.evaluate("Date.now()")
         desktop_profile["settings"]["darkMode"]=True
@@ -299,7 +323,11 @@ try:
         page.get_by_text("Latest recalls self-rated accurate",exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path="/tmp/studystreak-knowledge-desktop.png",full_page=True)
-        print("PASS: desktop dark theme map and responsive width")
+        page.get_by_role("button",name="Today",exact=True).click()
+        page.locator(".daily-brief").wait_for()
+        assert page.evaluate("getComputedStyle(document.querySelector('.workspace-nav')).position")=="sticky"
+        page.screenshot(path="/tmp/studystreak-workspace-desktop.png",full_page=True)
+        print("PASS: desktop dark theme map, dashboard and responsive width")
         ctx.close()
         browser.close()
 finally:

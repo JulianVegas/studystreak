@@ -99,3 +99,9 @@ The Knowledge workspace groups topics by course and shows current active prompt 
 The 7/30-day activity view separates tracked study minutes from counts of recall attempts and their self-rated outcomes. Study time includes archived subjects and unassigned time; recall counts exclude archived prompts/subjects and superseded prompt revisions. Topic coverage uses all current-revision evidence, not only the selected time window. Scheduled later-day evidence excludes the first attempt, same-day practice, and reviews before their scheduled due date. The map offers direct topic practice or prompt creation and a readable evidence breakdown; there is no automated grading or inference about syllabus-wide mastery.
 
 All data stays on the device. No backup schema change was needed.
+
+## StudyStreak 2.0 alpha A5 — cohesive workspace
+
+The responsive workspace has a desktop navigation rail, compact mobile navigation, a non-obstructing manual-session action, and a daily briefing showing today's recorded study, review queue, deadlines, flexible weekly goal and planned rest. Study activity (Today, Week, Knowledge and Planner) uses the session's local completion day; the legacy calendar-day streak calculation retains its existing start-date behavior. Streaks are a separate personal milestone, not a learning score. Rest days never require a session.
+
+The shared design system uses local system fonts, consistent accessible focus states, light/dark colors, generously sized controls and reduced-motion preferences. The session dialogs have labels, keyboard focus containment, Escape dismissal and focus restoration. The data model and version 4 backup format are unchanged.
