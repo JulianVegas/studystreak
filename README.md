@@ -91,3 +91,11 @@ Create assessments for a subject with a local deadline, optional remaining-work 
 The seven-day planner suggests a workload, not calendar bookings. It divides the user's weekly study target across configured study days, subtracts today's logged minutes from today's allowance, and allocates estimated work with deadlines within the next seven days earliest-deadline first. Rest days are not assigned work. The planner never schedules work after its deadline, reports minutes that cannot fit, and surfaces overdue, unestimated and later tasks separately. This deliberately simple heuristic is transparent and does not account for time-of-day deadlines, actual availability, or work beyond the horizon; leave capacity for retrieval practice and other learning.
 
 Assessments are included in version 4 backups, with versions 1–3 still supported. No sync or external calendar access is required.
+
+## StudyStreak 2.0 alpha A4 — knowledge map
+
+The Knowledge workspace groups topics by course and shows current active prompt evidence, with text and patterns as well as color. Its segmented bar counts each active prompt once by the latest self-rated result, or marks it unattempted. A topic with no prompts, an unattempted topic, a partially sampled topic and a topic with reported recall difficulties are distinct states. A topic whose latest prompt results are all self-rated accurate is still not necessarily mastered. Due reviews remain independent of these classifications.
+
+The 7/30-day activity view separates tracked study minutes from counts of recall attempts and their self-rated outcomes. Study time includes archived subjects and unassigned time; recall counts exclude archived prompts/subjects and superseded prompt revisions. Topic coverage uses all current-revision evidence, not only the selected time window. Scheduled later-day evidence excludes the first attempt, same-day practice, and reviews before their scheduled due date. The map offers direct topic practice or prompt creation and a readable evidence breakdown; there is no automated grading or inference about syllabus-wide mastery.
+
+All data stays on the device. No backup schema change was needed.

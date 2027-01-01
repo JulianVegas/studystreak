@@ -8,7 +8,7 @@ export function Header({ currentStreak, longestStreak }: HeaderProps) {
     <header className="app-header">
       <div>
         <h1>StudyStreak</h1>
-        <p className="subtitle">Track your study streaks</p>
+        <p className="subtitle">Plan, practice and track your learning</p>
       </div>
       <div className="streak-stats">
         <div>

@@ -6,6 +6,7 @@ interface Props {
   state: AppState;
   onChange: (state: AppState) => void;
   onCourses: () => void;
+  initialTopicId?: string;
 }
 
 const ratingLabel: Record<RecallRating,string> = {
@@ -74,20 +75,20 @@ function PromptEditor({prompt, onSave, onCancel}:{
   </form>;
 }
 
-export default function ReviewPanel({state,onChange,onCourses}:Props) {
+export default function ReviewPanel({state,onChange,onCourses,initialTopicId}:Props) {
   const today=localDay(new Date());
   const availableSubjects=new Set(state.subjects.filter(s=>!s.archived).map(s=>s.id));
   const topics=(state.topics ?? []).filter(t=>availableSubjects.has(t.subjectId));
-  const [topicChoice,setTopicChoice]=useState("");
+  const [topicChoice,setTopicChoice]=useState(initialTopicId ?? "");
   const topicId=topics.some(t=>t.id===topicChoice)?topicChoice:topics[0]?.id??"";
   const [question,setQuestion]=useState("");
   const [answer,setAnswer]=useState("");
   const [source,setSource]=useState("");
-  const [selected,setSelected]=useState<string|null>(null);
+  const [selected,setSelected]=useState<string|null>(()=>initialTopicId ? (duePrompts(state,today).find(p=>p.topicId===initialTopicId) ?? activePrompts(state).find(p=>p.topicId===initialTopicId))?.id ?? null : null);
   const [editId,setEditId]=useState<string|null>(null);
   const [historyId,setHistoryId]=useState<string|null>(null);
   const [manage,setManage]=useState(false);
-  const [create,setCreate]=useState(false);
+  const [create,setCreate]=useState(!!initialTopicId && !activePrompts(state).some(p=>p.topicId===initialTopicId));
   const [rescheduleId,setRescheduleId]=useState<string|null>(null);
   const [date,setDate]=useState("");
   const [message,setMessage]=useState("");
