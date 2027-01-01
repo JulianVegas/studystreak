@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import "./App.css";
 import "./Studio.css";
+import "./Fieldnotes.css";
 import type { AppState, StudySettings } from "./types";
 import { loadState, STORAGE_KEY } from "./storage";
 import { browserProfileWriter, type WriteResult } from "./profileWriter";
@@ -20,10 +21,10 @@ import {
   purgeSubject,
 } from "./state";
 import { Header } from "./components/Header";
-import { TodaySummary } from "./components/TodaySummary";
 import { WeekView } from "./components/WeekView";
 import { StartSessionModal } from "./components/StartSessionModal";
 import { getStreaks } from "./streaks";
+import { isPlannedRestDay as dashboardRest } from "./weekly";
 import DataBackup from "./components/DataBackup";
 import { downloadStudyBackup } from "./backupDownload";
 import Onboarding from "./components/Onboarding";
@@ -87,6 +88,7 @@ function App() {
     blocked.current=writer.conflict;dirty.current=false;
     setStorageError(writer.conflict?conflictMessage:null);
     setView("today");
+    setFocusMinimized(false);
     setSelectedSubjectId(null);
     setEditingSessionId(null);
     setModalOpen(false);
@@ -105,10 +107,15 @@ function App() {
     return ()=>{window.removeEventListener("storage",check);window.removeEventListener("beforeunload",guard);};
   },[writer,conflictMessage]);
   const [view, setView] = useState<MainView>("today");
+  const [focusMinimized,setFocusMinimized]=useState(false);
+  const immersive=view==="today" && !!state.focus && !focusMinimized;
   const mainRef=useRef<HTMLElement>(null);
   const lastView=useRef(view);
+  const lastImmersive=useRef(immersive);
+  useEffect(()=>{if(lastImmersive.current!==immersive){lastImmersive.current=immersive;mainRef.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[immersive]);
   useEffect(()=>{if(lastView.current!==view){lastView.current=view;mainRef.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[view]);
   const [reviewTopicId,setReviewTopicId]=useState<string|undefined>();
+  const [reviewDirect,setReviewDirect]=useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
@@ -238,41 +245,38 @@ function App() {
     ? state.sessions.find((session) => session.id === editingSessionId) ?? null
     : null;
 
+  const navigate=(v:MainView)=>{if(v==="review"){setReviewTopicId(undefined);setReviewDirect(false);}if(v==="today")setFocusMinimized(false);setView(v);};
+  const focusPanel=<FocusPanel
+      state={state} nowDate={now}
+      onStart={(subject, topic, mode, target, rest) => {setFocusMinimized(false);commit(startFocus(state, subject, topic, mode, target, rest, Date.now()));}}
+      onPause={() => state.focus && commit({...state, focus: pauseFocus(state.focus, Date.now())})}
+      onResume={() => state.focus && commit({...state, focus: resumeFocus(state.focus, Date.now())})}
+      onFinish={takeBreak => {commit(finishFocus(state, Date.now(), state.focus?.note, takeBreak));setFocusMinimized(false);}}
+      onNote={note => state.focus && commit({...state, focus: {...state.focus, note}})}
+      onDiscard={() => {commit({...state, focus: undefined});setFocusMinimized(false);}}
+      onEndBreak={() => commit({...state, breakUntil: undefined})}
+    />;
+  const greeting=now.getHours()<12?"Good morning.":now.getHours()<18?"Good afternoon.":"Good evening.";
   return (
-    <div className="app-shell workspace-shell">
+    <div className={`app-shell workspace-shell fieldnotes-shell${immersive?" observatory-shell":""}`}>
       <a className="skip-link" href="#main-content">Skip to workspace</a>
       {warning}
-      <div className="workspace-top"><Header onLog={()=>setModalOpen(true)} />{saveStatus}</div>
+      {!immersive && <div className="workspace-top"><Header onLog={()=>setModalOpen(true)}><WorkspaceNav view={view} onNavigate={navigate}/></Header></div>}
       <div className="workspace-layout" inert={restoringUi}>
-      <WorkspaceNav view={view} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
       <main className="content-column workspace-content" id="main-content" tabIndex={-1} ref={mainRef} aria-label={view+" workspace"}>
-        <div className="page-heading"><div><p className="eyebrow">STUDY WORKSPACE / {view === "today" ? "OVERVIEW" : view.toUpperCase()}</p><h2>{{today:state.focus?"Focus room":"Today",week:"Weekly activity",subjects:"Your subjects",review:"Review",planner:"Planner",knowledge:"Knowledge",history:"Study history",settings:"Preferences"}[view]}</h2></div><p className="page-date">{now.toLocaleDateString(undefined,{weekday:"short",month:"long",day:"numeric"})}</p></div>
-        {view === "today" && (
-          <div className={`today-layout${state.focus?" is-focusing":""}`}>
-            <DailyBrief state={state} now={now} currentStreak={currentStreak} longestStreak={longestStreak} onNavigate={v=>{if(v==="review")setReviewTopicId(undefined);setView(v);}}/>
-            <div className="today-focus">
-            <FocusPanel
-              state={state}
-              onStart={(subject, topic, mode, target, rest) => commit(startFocus(state, subject, topic, mode, target, rest, Date.now()))}
-              onPause={() => state.focus && commit({...state, focus: pauseFocus(state.focus, Date.now())})}
-              onResume={() => state.focus && commit({...state, focus: resumeFocus(state.focus, Date.now())})}
-              onFinish={takeBreak => commit(finishFocus(state, Date.now(), state.focus?.note, takeBreak))}
-              onNote={note => state.focus && commit({...state, focus: {...state.focus, note}})}
-              onDiscard={() => commit({...state, focus: undefined})}
-              onEndBreak={() => commit({...state, breakUntil: undefined})}
-            />
-            <TodaySummary part="activity" sessions={state.sessions} subjects={allSubjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak} />
-            </div>
-          </div>
+        {immersive ? <div className="observatory-head"><button type="button" className="text-action" onClick={()=>setFocusMinimized(true)}>← Back to Today</button><p className="eyebrow">● FOCUS SESSION</p></div> : <div className="page-heading"><div><p className="eyebrow">{view==="today"?"YOUR STUDY DESK":"YOUR WORKSPACE"}</p><h2>{{today:greeting,week:"Weekly activity",subjects:"Your subjects",review:"Review",planner:"Planner",knowledge:"Knowledge",history:"Study history",settings:"Preferences"}[view]}</h2>{view==="today"&&<p className="desk-subtitle">{dashboardRest(state.settings,now)?"A little breathing room. Study is optional today.":"Pick up where you left off."}</p>}</div><p className="page-date">{now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</p></div>}
+        {view === "today" && (immersive?focusPanel:
+          <DailyBrief state={state} now={now} currentStreak={currentStreak} longestStreak={longestStreak} onNavigate={v=>{if(v==="review"){setReviewTopicId(undefined);setReviewDirect(true);setView(v);}else navigate(v);}}
+            focus={state.focus?<section className="resume-timer"><p className="eyebrow">CURRENT FOCUS</p><h2>Your timer is {state.focus.runningSince?"running":"paused"}</h2><p className="muted">Your session stays active while you explore your workspace.</p><button className="primary-button static" onClick={()=>setFocusMinimized(false)}>Return to timer</button></section>:focusPanel}/>
         )}
         {view !== "today" && state.focus && <section className="card active-focus-banner">
           <p>Focus session {state.focus.runningSince ? "in progress" : "paused"}</p>
-          <button type="button" onClick={() => setView("today")}>Return to timer</button>
+          <button type="button" onClick={()=>{setFocusMinimized(false);setView("today");}}>Return to timer</button>
         </section>}
 
         {view === "planner" && <PlannerPanel state={state} now={now} onChange={commit} onCourses={()=>setView("subjects")} onSettings={()=>setView("settings")} />}
-        {view === "knowledge" && <KnowledgePanel state={state} now={now} onCourses={()=>setView("subjects")} onPractice={id=>{setReviewTopicId(id);setView("review");}} />}
-        {view === "review" && <ReviewPanel key={reviewTopicId ?? "all"} initialTopicId={reviewTopicId} state={state} onChange={commit} onCourses={()=>setView("subjects")} />}
+        {view === "knowledge" && <KnowledgePanel state={state} now={now} onCourses={()=>setView("subjects")} onPractice={id=>{setReviewTopicId(id);setReviewDirect(false);setView("review");}} />}
+        {view === "review" && <ReviewPanel key={reviewTopicId ?? (reviewDirect?"next":"all")} initialTopicId={reviewTopicId} initialDue={reviewDirect} state={state} onChange={commit} onCourses={()=>setView("subjects")} />}
         {view === "history" && (
           <RecentSessions
             sessions={state.sessions}
@@ -303,6 +307,11 @@ function App() {
                 sessions={state.sessions}
                 selectedSubjectId={effectiveSubjectId}
                 onSelectSubject={setSelectedSubjectId}
+              onAddSubject={name => {
+                const next = addSubject(state, name);
+                commit(next);
+                setSelectedSubjectId(next.subjects[next.subjects.length - 1].id);
+              }}
               />
             </div>
             </div>
@@ -312,11 +321,6 @@ function App() {
               topics={state.topics ?? []}
               onRemoveSubject={id=>setRemoval({kind:"subject",id})}
               onRemoveTopic={id=>setRemoval({kind:"topic",id})}
-              onAddSubject={name => {
-                const next = addSubject(state, name);
-                commit(next);
-                setSelectedSubjectId(next.subjects[next.subjects.length - 1].id);
-              }}
               onRenameSubject={(id, name) => commit(renameSubject(state, id, name))}
               onTerm={(id, term) => commit(setSubjectTerm(state, id, term))}
               onAddTopic={(id, name) => {
@@ -360,6 +364,7 @@ function App() {
         )}
       </main>
       </div>
+      <footer className="fieldnotes-footer">{saveStatus}<span>Study at your own pace.</span></footer>
       {removal&&<RemovalDialog key={removal.kind+removal.id} state={state} request={removal} onClose={()=>setRemoval(null)} onArchive={()=>{if(removal.kind==="subject"&&state.focus?.subjectId!==removal.id)commit(archiveSubject(state,removal.id));setRemoval(null);}} onRemove={()=>{const next=removal.kind==="subject"?purgeSubject(state,removal.id):removeTopic(state,removal.id);if(next!==state)commit(next);setRemoval(null);}}/>}
       {isModalOpen && <StartSessionModal
         onClose={() => setModalOpen(false)}

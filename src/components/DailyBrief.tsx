@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AppState } from "../types";
 import { dashboardSummary } from "../dashboard";
 import { duePrompts, localDay } from "../review";
@@ -11,24 +12,35 @@ const duration=(n:number)=>{
   const rounded=Math.round(n),hours=Math.floor(rounded/60),rest=rounded%60;
   return hours?`${hours}h${rest?` ${rest}m`:""}`:`${rounded} min`;
 };
-
-export default function DailyBrief({state,now,currentStreak,longestStreak,onNavigate}:{state:AppState;now:Date;currentStreak:number;longestStreak:number;onNavigate:(v:MainView)=>void}) {
+export default function DailyBrief({state,now,currentStreak,longestStreak,onNavigate,focus}:{state:AppState;now:Date;currentStreak:number;longestStreak:number;onNavigate:(v:MainView)=>void;focus:ReactNode}) {
   const summary=dashboardSummary(state,now),due=duePrompts(state,localDay(now)),plan=planWeek(state,now);
-  const deadline=plan.overdue[0]??plan.upcoming[0];
-  return <section className="daily-brief">
-    <div className="brief-heading">
-      <div><p className="eyebrow">{now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})}</p>
-        <h2>{summary.rest?"Make today a rest day.":"Make time for what matters."}</h2>
-        <p>{summary.rest?"Your study plan includes time to rest. Practice is optional.":"Choose a task, practice what you've learned, and leave room for breaks."}</p>
-      </div>
-      <div className="brief-mark" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" strokeWidth="1.5"/><circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" strokeDasharray="3 8" strokeWidth="1.5"/><path d="m41 61 13 13 25-30" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+  const deadlines=[...plan.overdue,...plan.upcoming,...plan.later].slice(0,3);
+  return <div className="fieldnotes-desk">
+    <div className="desk-main">
+      {focus}
+      <section className="recall-line" aria-labelledby="recall-heading">
+        <div className="recall-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 1 7m-1-7V4m0 6h6M12 8v5l3 2"/></svg></div>
+        <div><h3 id="recall-heading">{due.length?"Ready for review":"Recall practice"}</h3><p className="muted">{due.length?`${due.length} ${due.length===1?"question":"questions"} ready to practice`:"No questions due today. Review at your own pace."}</p></div>
+        <button className="text-action" type="button" onClick={()=>onNavigate("review")}>{due.length?"Practice recall":"Open review"} <span aria-hidden="true">→</span></button>
+      </section>
+      <details className="desk-log"><summary>Today's activity and personal milestones <span>{duration(summary.todayMinutes)} logged</span></summary>
+        <TodaySummary sessions={state.sessions} subjects={state.subjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak}/>
+      </details>
     </div>
-    <div className="brief-side"><div className="brief-metrics">
-      <div><small>Today · logged study</small><strong>{duration(summary.todayMinutes)}</strong><span>{summary.todaySessions} completed {summary.todaySessions===1?"session":"sessions"}</span></div>
-      <button className="brief-metric-action" type="button" onClick={()=>onNavigate("review")}><small>Recall queue</small><strong>{due.length}</strong><span>{due.length?"Prompts ready to practice":"No prompts due"} <span aria-hidden="true">↗</span></span></button>
-      <button className="brief-metric-action" type="button" onClick={()=>onNavigate("planner")}><small>Deadlines · next 7 days</small><strong>{plan.upcoming.length}</strong><span>{plan.overdue.length?`${plan.overdue.length} past deadline`:"View your planner"} <span aria-hidden="true">↗</span></span></button>
-    </div>
-    <div className="brief-week"><div><strong>Weekly study goal</strong><span>{duration(summary.weekMinutes)} of {duration(summary.target)}</span></div><progress className="weekly-progress" max={summary.target} value={Math.min(summary.weekMinutes,summary.target)} aria-label="Weekly study goal progress"/><small>{summary.weekMinutes>=summary.target?"Your chosen weekly goal is reached.":`${duration(summary.target-summary.weekMinutes)} remaining in your flexible goal.`}</small></div><TodaySummary part="streak" sessions={state.sessions} subjects={state.subjects} settings={state.settings} now={now} currentStreak={currentStreak} longestStreak={longestStreak}/></div>
-    {deadline&&<div className="brief-deadline"><span className="label">{plan.overdue.length?"PAST DEADLINE":"NEXT DEADLINE"}</span><strong>{deadline.title}</strong><span>{deadline.dueOn}</span><button type="button" onClick={()=>onNavigate("planner")}>View plan</button></div>}
-  </section>;
+    <aside className="desk-aside" aria-label="Upcoming commitments and weekly goal">
+      <p className="eyebrow">YOUR UPCOMING COMMITMENTS</p><h2>Coming up</h2>
+      {deadlines.length?<ul className="desk-deadlines">{deadlines.map(a=>{
+        const date=new Date(a.dueOn+"T00:00:00");
+        return <li key={a.id}><div className="desk-date"><strong>{date.getDate()}</strong><small>{date.toLocaleDateString(undefined,{month:"short"})}</small></div><div><h3>{a.title}</h3><p className="muted">{state.subjects.find(s=>s.id===a.subjectId)?.name} · {a.dueOn<plan.today?"Past deadline":a.dueOn===plan.today?"Due today":`Due ${date.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})}`}</p></div></li>;
+      })}</ul>:<p className="desk-empty muted">No deadlines on your desk yet. Add an assessment whenever you're ready.</p>}
+      <button className="text-action" type="button" onClick={()=>onNavigate("planner")}>Open planner <span aria-hidden="true">→</span></button>
+      <section className="desk-rhythm">
+        <p className="eyebrow">YOUR RHYTHM</p>
+        <p>{duration(summary.weekMinutes)} of {duration(summary.target)} this week</p>
+        <progress className="weekly-progress" max={summary.target} value={Math.min(summary.weekMinutes,summary.target)} aria-label="Weekly study goal progress"/>
+        <p className="muted">{summary.rest?"Today is a planned rest day.":summary.weekMinutes>=summary.target?"Your chosen weekly goal is reached.":"A flexible goal, not a deadline."}</p>
+        <button className="text-action" type="button" onClick={()=>onNavigate("week")}>View progress <span aria-hidden="true">→</span></button>
+      </section>
+    </aside>
+  </div>;
 }

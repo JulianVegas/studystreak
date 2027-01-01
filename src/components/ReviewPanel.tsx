@@ -7,6 +7,7 @@ interface Props {
   onChange: (state: AppState) => void;
   onCourses: () => void;
   initialTopicId?: string;
+  initialDue?:boolean;
 }
 
 const ratingLabel: Record<RecallRating,string> = {
@@ -75,7 +76,7 @@ function PromptEditor({prompt, onSave, onCancel}:{
   </form>;
 }
 
-export default function ReviewPanel({state,onChange,onCourses,initialTopicId}:Props) {
+export default function ReviewPanel({state,onChange,onCourses,initialTopicId,initialDue}:Props) {
   const today=localDay(new Date());
   const availableSubjects=new Set(state.subjects.filter(s=>!s.archived).map(s=>s.id));
   const topics=(state.topics ?? []).filter(t=>availableSubjects.has(t.subjectId));
@@ -84,7 +85,7 @@ export default function ReviewPanel({state,onChange,onCourses,initialTopicId}:Pr
   const [question,setQuestion]=useState("");
   const [answer,setAnswer]=useState("");
   const [source,setSource]=useState("");
-  const [selected,setSelected]=useState<string|null>(()=>initialTopicId ? (duePrompts(state,today).find(p=>p.topicId===initialTopicId) ?? activePrompts(state).find(p=>p.topicId===initialTopicId))?.id ?? null : null);
+  const [selected,setSelected]=useState<string|null>(()=>initialTopicId ? (duePrompts(state,today).find(p=>p.topicId===initialTopicId) ?? activePrompts(state).find(p=>p.topicId===initialTopicId))?.id ?? null : initialDue?(duePrompts(state,today)[0]?.id??null):null);
   const [editId,setEditId]=useState<string|null>(null);
   const [historyId,setHistoryId]=useState<string|null>(null);
   const [manage,setManage]=useState(false);
@@ -102,7 +103,7 @@ export default function ReviewPanel({state,onChange,onCourses,initialTopicId}:Pr
   };
   const choose=(id:string)=>{setSelected(id);setMessage("");};
   return <div className="review-workspace">
-    <section className="card review-overview">
+    {!current&&<section className="card review-overview">
       <p className="eyebrow">LEARNING ENGINE</p>
       <h2>Make knowledge stick.</h2>
       <p className="muted">Recall first, check your answer, then revisit it on a later day.</p>
@@ -115,7 +116,7 @@ export default function ReviewPanel({state,onChange,onCourses,initialTopicId}:Pr
       <p className="muted">These are observations, not a mastery score. Review spacing uses a transparent 1, 3, 7, 14, 30-day heuristic, not a scientifically optimized prediction.</p>
       {!current && <button type="button" className="primary-button static" disabled={!due.length} onClick={()=>choose(due[0].id)}>Start next due review</button>}
       {!due.length && !current && <p className="muted">{active.length?"You're caught up. Come back on the next review date, or practice early if you want.":"Create a topic-linked prompt to begin."}</p>}
-    </section>
+    </section>}
     {message && <p className="card" role="status">{message}</p>}
     {current && <ReviewAttemptForm key={current.id+":"+current.revision+":"+current.dueOn} prompt={current} today={today}
       onSkip={()=>setSelected(null)}

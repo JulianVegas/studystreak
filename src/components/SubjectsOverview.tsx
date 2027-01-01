@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { Session, Subject } from "../types";
 import { isInWeek } from "../dateUtils";
 
@@ -7,14 +7,16 @@ interface SubjectsOverviewProps {
   sessions: Session[];
   onSelectSubject: (subjectId: string) => void;
   selectedSubjectId: string | null;
+  onAddSubject:(name:string)=>void;
 }
 
 export default function SubjectsOverview({
   subjects,
   sessions,
   onSelectSubject,
-  selectedSubjectId,
+  selectedSubjectId,onAddSubject,
 }: SubjectsOverviewProps) {
+  const [newSubject,setNewSubject]=useState("");
   const referenceDate = useMemo(() => new Date(), []);
 
   const statsBySubject = useMemo(() => {
@@ -37,7 +39,7 @@ export default function SubjectsOverview({
 
   return (
     <div>
-      <h3>Subjects</h3>
+      <h3>Course library</h3>
       {subjects.length === 0 ? (
         <p className="muted">You don&apos;t have any active subjects yet.</p>
       ) : (
@@ -62,6 +64,10 @@ export default function SubjectsOverview({
           })}
         </div>
       )}
+      <form className="settings-form add-course-form" onSubmit={e=>{e.preventDefault();if(newSubject.trim()){onAddSubject(newSubject.trim());setNewSubject("");}}}>
+        <label className="stacked">New subject / course<input value={newSubject} onChange={e=>setNewSubject(e.target.value)} placeholder="e.g. Astrobiology" /></label>
+        <button type="submit" disabled={!newSubject.trim()}>Add course</button>
+      </form>
     </div>
   );
 }

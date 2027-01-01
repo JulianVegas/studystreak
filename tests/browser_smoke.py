@@ -130,6 +130,7 @@ try:
         assert state()["subjects"][0]["term"]=="SP1 2027"
         topic=state()["topics"][0]["id"]
         page.get_by_role("button",name="Today",exact=True).click()
+        page.get_by_role("button",name="Configure session").click()
         page.locator(".focus-card select").nth(1).select_option(topic)
         page.get_by_role("button",name="Start focus timer").click()
         page.get_by_role("button",name="Pause",exact=True).click()
@@ -147,6 +148,7 @@ try:
         assert state()["sessions"][-1]["note"]=="Persist this note"
         assert "focus" not in state()
         # Interval time is capped even after a simulated long elapsed period.
+        page.get_by_role("button",name="Configure session").click()
         page.locator(".focus-card select").nth(2).select_option("interval")
         page.get_by_label("Focus minutes").fill("1")
         page.get_by_label("Break minutes").fill("2")
@@ -317,8 +319,8 @@ try:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         print("PASS: knowledge map current revisions, 30-day chart/details, due/gap filters, topic practice, direct prompt editor and offline persistence")
         page.get_by_role("button",name="Today",exact=True).click()
-        page.locator(".daily-brief").wait_for()
-        assert page.locator(".brief-metric-action").first.evaluate("""el=>{const c=getComputedStyle(el);const lum=v=>{const rgb=v.match(/\d+/g).slice(0,3).map(n=>{const s=Number(n)/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};const a=lum(c.color),b=lum(c.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5}""")
+        page.locator(".fieldnotes-desk").wait_for()
+        assert page.locator(".recall-line .text-action").evaluate("""el=>{const c=getComputedStyle(el);const lum=v=>{const rgb=v.match(/\d+/g).slice(0,3).map(n=>{const s=Number(n)/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};const a=lum(c.color),b=lum(getComputedStyle(document.body).backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5}""")
         assert page.evaluate("getComputedStyle(document.querySelector('.workspace-log')).position")=="static"
         page.screenshot(path="/tmp/studystreak-workspace-mobile.png",full_page=True)
         page.get_by_role("button",name="Planner",exact=True).click()
@@ -343,8 +345,8 @@ try:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path="/tmp/studystreak-knowledge-desktop.png",full_page=True)
         page.get_by_role("button",name="Today",exact=True).click()
-        page.locator(".daily-brief").wait_for()
-        assert page.evaluate("getComputedStyle(document.querySelector('.workspace-nav')).position")=="sticky"
+        page.locator(".fieldnotes-desk").wait_for()
+        assert page.locator(".workspace-nav").is_visible()
         page.screenshot(path="/tmp/studystreak-workspace-desktop.png",full_page=True)
         print("PASS: desktop dark theme map, dashboard and responsive width")
         ctx.close()

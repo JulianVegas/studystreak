@@ -36,19 +36,21 @@ with sync_playwright() as p:
  t=state()["topics"][0]["id"]
  nav("Review");nav("New recall prompt");page.get_by_label("Question or problem").fill("What is a biosignature?");page.get_by_label("Reference answer / rubric").fill("A possible indicator of life.");nav("Add recall prompt")
  nav("Today")
+ nav("Configure session")
  focus=page.locator(".focus-card")
  page.locator(".focus-card select").nth(1).select_option(t)
- right=page.locator(".brief-side .streak-card");initial_y=right.bounding_box()["y"]
+ right=page.locator(".desk-aside");initial_y=right.bounding_box()["y"]
  page.locator(".focus-card select").nth(2).select_option("interval")
  assert abs(right.bounding_box()["y"]-initial_y)<1,(right.bounding_box(),initial_y)
  page.screenshot(path=out/"pomodoro-config.png",full_page=True)
  nav("Start focus timer");page.get_by_text("TIME REMAINING",exact=True).wait_for()
- assert not page.locator(".brief-side").is_visible()
+ assert not page.locator(".desk-aside").is_visible()
+ assert not page.locator(".workspace-nav").is_visible()
  page.wait_for_timeout(1100);page.screenshot(path=out/"focus-room.png",full_page=True);axe("active focus room")
  for width in [390,320]:
   page.set_viewport_size({"width":width,"height":844});assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");axe("mobile focus "+str(width))
  page.set_viewport_size({"width":1440,"height":900})
- nav("Pause");page.get_by_label("Session notes (optional)").fill("A sample note");nav("Subjects")
+ nav("Pause");page.get_by_label("Session notes (optional)").fill("A sample note");page.get_by_role("button",name="Back to Today",exact=False).click();nav("Subjects")
  nav("Remove subject");dlg=page.get_by_role("dialog",name="Remove subject?")
  assert dlg.get_by_text("Finish or discard",exact=False).is_visible()
  assert not dlg.get_by_role("button",name="Delete permanently").count();dlg.get_by_role("button",name="Cancel").click()
@@ -73,7 +75,7 @@ with sync_playwright() as p:
  nav("Planner");page.screenshot(path=out/"planner-empty.png",full_page=True)
  nav("New assessment");page.get_by_label("Assessment title").fill("Problem set");page.get_by_label("Remaining minutes (optional)").fill("45");nav("Add assessment");assert state()["assessments"][0]["title"]=="Problem set"
  page.screenshot(path=out/"planner-populated.png",full_page=True);axe("planner")
- nav("Settings");page.get_by_label("Dark mode").check();nav("Save");nav("Today");page.locator(".focus-card select").nth(2).select_option("interval");nav("Start focus timer");page.screenshot(path=out/"focus-room-dark.png",full_page=True);axe("dark focus")
+ nav("Settings");page.get_by_label("Dark mode").check();nav("Save");nav("Today");nav("Configure session");page.locator(".focus-card select").nth(2).select_option("interval");nav("Start focus timer");page.screenshot(path=out/"focus-room-dark.png",full_page=True);axe("dark focus")
  assert not errors,errors
  print("PASS: themed first-run restore; stable right column when switching timer; focus room; active-session lock; cancel, backup, topic delete, archive/unarchive and permanent subject delete; planner, dark focus and accessibility.")
  browser.close()
